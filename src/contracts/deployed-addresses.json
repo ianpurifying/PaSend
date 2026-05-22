@@ -1,0 +1,8 @@
+{
+  "TestUSDC": "0xF05ECb4dFd818aBdF73dDF6Bb9a762997957bac5",
+  "PaSendRegistry": "0x9d4B74b6c793751FFDAB8ba8E67693617f11D314",
+  "network": "morphHoodi",
+  "chainId": 2910,
+  "deployedAt": "2026-05-21T14:49:39.593Z",
+  "deployer": "0xB9e562a81bB711b42Dfaee3D143391A086BCF3C2"
+}
