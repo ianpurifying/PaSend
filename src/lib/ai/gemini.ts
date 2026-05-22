@@ -2,7 +2,13 @@ import { GoogleGenerativeAI } from "@google/generative-ai";
 import { UNIFIED_SYSTEM_PROMPT } from "./prompts";
 import { getCachedResponse, setCachedResponse } from "../cache";
 
-const genAI = new GoogleGenerativeAI(process.env.GEMINI_API_KEY || "");
+const apiKey = process.env.GEMINI_API_KEY;
+if (!apiKey) {
+  console.error("CRITICAL: GEMINI_API_KEY is not set.");
+  // We don't throw here to allow build to succeed, but the first call will fail gracefully.
+}
+const genAI = apiKey ? new GoogleGenerativeAI(apiKey) : null;
+const GEMINI_MODEL = process.env.GEMINI_MODEL || "gemini-2.0-flash-lite";
 
 /**
  * Unified orchestrator response — all AI outputs from a single Gemini call.
@@ -69,17 +75,51 @@ const FALLBACK_RESULT: OrchestratorResult = {
 };
 
 /**
+ * Execute a function with exponential backoff retries.
+ */
+async function withRetries<T>(
+  fn: () => Promise<T>,
+  maxRetries = 3,
+  baseDelay = 1000
+): Promise<T> {
+  let attempt = 0;
+  while (true) {
+    try {
+      return await fn();
+    } catch (error: unknown) {
+      attempt++;
+      if (attempt > maxRetries) throw error;
+      
+      const err = error as { status?: number; message?: string };
+      const isRateLimit = err?.status === 429 || err?.message?.includes("429");
+      const isServerError = err?.status ? err.status >= 500 : false;
+      
+      if (!isRateLimit && !isServerError) throw error; // Don't retry client errors (400)
+
+      const delay = baseDelay * Math.pow(2, attempt - 1);
+      console.warn(`[orchestrator] API error (attempt ${attempt}/${maxRetries}). Retrying in ${delay}ms...`);
+      await new Promise((res) => setTimeout(res, delay));
+    }
+  }
+}
+
+/**
  * Run unified AI orchestration — ONE Gemini call for everything.
  *
  * Flow:
  * 1. Demo bypass for known prompts (zero API cost)
  * 2. SHA-256 cache check (zero API cost on repeat)
- * 3. Single Gemini API call → structured JSON
- * 4. Immediate fallback on any error (zero retries)
+ * 3. Single Gemini API call with exponential backoff retries
+ * 4. Fallback on fatal error
  */
 export async function runUnifiedOrchestrator(
   taskDescription: string
 ): Promise<OrchestratorResult> {
+  if (!genAI) {
+    console.error("[orchestrator] API key missing, returning fallback.");
+    return FALLBACK_RESULT;
+  }
+
   // 1. Demo bypass — zero API cost
   if (taskDescription.toLowerCase().includes("coffee farming in batangas")) {
     console.log("[orchestrator] Demo bypass — no API call");
@@ -96,20 +136,23 @@ export async function runUnifiedOrchestrator(
     }
   }
 
-  // 3. Single Gemini API call
+  // 3. Single Gemini API call with Retries
   try {
     const model = genAI.getGenerativeModel({
-      model: "gemini-2.0-flash-lite",
+      model: GEMINI_MODEL,
       systemInstruction: UNIFIED_SYSTEM_PROMPT,
     });
 
-    const result = await model.generateContent(taskDescription);
+    const result = await withRetries(async () => {
+      return await model.generateContent(taskDescription);
+    }, 3, 2000); // 3 retries, starting at 2s (2s, 4s, 8s)
+
     const rawText = result.response.text();
 
-    // Parse JSON response — strip markdown code blocks if present
+    // Parse JSON response — strip markdown code blocks safely
     const cleaned = rawText
-      .replace(/```json\n?/g, "")
-      .replace(/```\n?/g, "")
+      .replace(/^```[a-zA-Z]*\n?/g, "") // Strip opening ```json
+      .replace(/```\n?$/g, "") // Strip closing ```
       .trim();
 
     const parsed = JSON.parse(cleaned) as OrchestratorResult;
@@ -122,11 +165,12 @@ export async function runUnifiedOrchestrator(
     // Cache the full structured result
     setCachedResponse(taskDescription, JSON.stringify(parsed));
 
-    console.log("[orchestrator] Gemini call succeeded — 1 API call total");
+    console.log("[orchestrator] Gemini call succeeded");
     return parsed;
-  } catch (error) {
-    // 4. Immediate fallback — ZERO retries on 429 or any error
-    console.warn("[orchestrator] API failed, using fallback:", error);
+  } catch (error: unknown) {
+    // 4. Fallback after retries are exhausted
+    const err = error as Error;
+    console.error("[orchestrator] API completely failed after retries, using fallback:", err?.message || error);
     return FALLBACK_RESULT;
   }
 }

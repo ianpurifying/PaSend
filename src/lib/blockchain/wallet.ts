@@ -1,4 +1,4 @@
-import { Wallet } from "ethers";
+import { Wallet, NonceManager } from "ethers";
 import { getMorphProvider } from "./provider";
 
 // Singleton agent wallet — server-side only
@@ -17,4 +17,13 @@ export function getAgentWallet(): Wallet {
 
 export function getAgentAddress(): string {
   return getAgentWallet().address;
+}
+
+let _nonceManager: NonceManager | null = null;
+
+export function getAgentSigner(): NonceManager {
+  if (!_nonceManager) {
+    _nonceManager = new NonceManager(getAgentWallet());
+  }
+  return _nonceManager;
 }

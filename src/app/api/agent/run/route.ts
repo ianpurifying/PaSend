@@ -11,6 +11,7 @@ import {
   RECIPIENT_ADDRESS,
   MORPH_CONFIG,
   parseUSDC,
+  formatUSDC,
 } from "@/lib/x402/constants";
 import { emitSSE } from "@/lib/sse/emitter";
 import {
@@ -20,15 +21,6 @@ import {
 } from "@/lib/firebase/collections";
 import { recordPayment } from "@/lib/blockchain/registry";
 
-/**
- * POST /api/agent/run
- *
- * Refactored single-orchestrator architecture:
- * 1. ONE Gemini call → article + grammar + seo + imageQuery
- * 2. Local analysis merged with AI SEO data
- * 3. Direct internal function calls (no HTTP round-trips)
- * 4. Sequential x402 payments with inline signing + settlement
- */
 export async function POST(req: Request) {
   const { task, sessionId } = (await req.json()) as {
     task: string;
@@ -43,7 +35,6 @@ export async function POST(req: Request) {
   }
 
   try {
-    // 1. Create task record in Firestore
     const taskId = await logAgentTask({
       sessionId,
       taskDescription: task,
@@ -52,7 +43,7 @@ export async function POST(req: Request) {
       totalCost: "0",
     });
 
-    // ─── Phase 1: AI Generation (single Gemini call) ───────────────
+    // ─── Phase 1: AI Generation ───────────────
     emitSSE(sessionId, {
       step: "generating",
       message: "AI is generating your content...",
@@ -65,117 +56,100 @@ export async function POST(req: Request) {
       draft: aiResult.article,
     });
 
-    // ─── Phase 2: Build service results (internal, no HTTP) ────────
+    // ─── Phase 2: Build service results ────────
     const grammarResult = buildGrammarResult(aiResult.article, aiResult.grammar);
     const seoResult = buildSEOResult(aiResult.article, aiResult.seo);
     const imageResult = await findStockImage(aiResult.imageQuery);
 
-    // ─── Phase 3: x402 Payments (sequential, inline) ──────────────
+    // ─── Phase 3: Parallel x402 Payments ──────────────
     const wallet = getAgentWallet();
-    const results: Array<{
-      service: string;
-      data: Record<string, unknown>;
-      txHash: string;
-      cost: string;
-    }> = [];
-
-    // Define the 3 services and their pre-computed results
-    const servicePayloads: Array<{
-      name: string;
-      result: Record<string, unknown>;
-    }> = [
+    const servicePayloads = [
       { name: "grammar_check", result: grammarResult as unknown as Record<string, unknown> },
       { name: "seo_analysis", result: seoResult as unknown as Record<string, unknown> },
       { name: "stock_image", result: imageResult as unknown as Record<string, unknown> },
     ];
 
-    for (const svc of servicePayloads) {
+    let totalCostBigInt = 0n;
+
+    // Execute all 3 payments in parallel
+    const paymentPromises = servicePayloads.map(async (svc) => {
       const price = SERVICE_PRICES[svc.name] || "0.01";
       const label = SERVICE_LABELS[svc.name] || svc.name;
+      const amount = parseUSDC(price);
 
-      emitSSE(sessionId, {
-        step: "paying",
-        service: label,
-        price,
+      emitSSE(sessionId, { step: "paying", service: label, price });
+
+      const payment = await signTransferAuthorization(wallet, RECIPIENT_ADDRESS, amount, MORPH_CONFIG.usdc);
+      const settlement = await verifyAndSettle(payment, RECIPIENT_ADDRESS, amount);
+
+      if (!settlement.success) {
+        throw new Error(settlement.error || "Settlement failed");
+      }
+
+      const txHash = settlement.txHash || "";
+
+      await logTransaction({
+        taskId,
+        service: svc.name as "grammar_check" | "seo_analysis" | "stock_image",
+        amount: price,
+        txHash,
+        fromAddress: wallet.address,
+        toAddress: RECIPIENT_ADDRESS,
+        timestamp: new Date(),
+        status: "confirmed",
       });
 
-      try {
-        // Sign EIP-3009 authorization
-        const amount = parseUSDC(price);
-        const payment = await signTransferAuthorization(
-          wallet,
-          RECIPIENT_ADDRESS,
-          amount,
-          MORPH_CONFIG.usdc
-        );
+      recordPayment(RECIPIENT_ADDRESS, amount, svc.name).catch((err) =>
+        console.warn("[agent] Registry recordPayment failed (non-critical):", err)
+      );
 
-        // Verify and settle on-chain
-        const settlement = await verifyAndSettle(
-          payment,
-          RECIPIENT_ADDRESS,
-          amount
-        );
+      emitSSE(sessionId, {
+        step: "paid",
+        service: label,
+        txHash,
+        cost: price,
+        result: { result: svc.result },
+      });
 
-        if (!settlement.success) {
-          throw new Error(settlement.error || "Settlement failed");
-        }
+      return {
+        service: svc.name,
+        data: { result: svc.result },
+        txHash,
+        cost: price,
+        amountBigInt: amount,
+      };
+    });
 
-        const txHash = settlement.txHash || "";
+    const paymentResults = await Promise.allSettled(paymentPromises);
+    const results: Array<{ service: string; data: Record<string, unknown>; txHash: string; cost: string }> = [];
 
-        // Log to Firestore
-        await logTransaction({
-          taskId,
-          service: svc.name as "grammar_check" | "seo_analysis" | "stock_image",
-          amount: price,
-          txHash,
-          fromAddress: wallet.address,
-          toAddress: RECIPIENT_ADDRESS,
-          timestamp: new Date(),
-          status: "confirmed",
-        });
+    for (let i = 0; i < paymentResults.length; i++) {
+      const res = paymentResults[i];
+      const svc = servicePayloads[i];
+      const label = SERVICE_LABELS[svc.name] || svc.name;
 
-        // Record on-chain (non-blocking)
-        recordPayment(RECIPIENT_ADDRESS, amount, svc.name).catch((err) =>
-          console.warn("[agent] Registry recordPayment failed (non-critical):", err)
-        );
-
+      if (res.status === "fulfilled") {
         results.push({
-          service: svc.name,
-          data: { result: svc.result },
-          txHash,
-          cost: price,
+          service: res.value.service,
+          data: res.value.data,
+          txHash: res.value.txHash,
+          cost: res.value.cost,
         });
-
-        emitSSE(sessionId, {
-          step: "paid",
-          service: label,
-          txHash,
-          cost: price,
-          result: { result: svc.result },
-        });
-      } catch (serviceError: unknown) {
-        const errMsg =
-          serviceError instanceof Error
-            ? serviceError.message
-            : "Service payment failed";
+        totalCostBigInt += res.value.amountBigInt;
+      } else {
+        const errMsg = res.reason instanceof Error ? res.reason.message : "Service payment failed";
         console.error(`[agent] Service ${svc.name} failed:`, errMsg);
-
-        emitSSE(sessionId, {
-          step: "error",
-          message: `${label} failed: ${errMsg}`,
-        });
+        emitSSE(sessionId, { step: "error", message: `${label} failed: ${errMsg}` });
       }
     }
 
     // ─── Phase 4: Finalize ─────────────────────────────────────────
-    const totalCost = results
-      .reduce((sum, r) => sum + parseFloat(r.cost), 0)
-      .toFixed(2);
+    const totalCostStr = formatUSDC(totalCostBigInt);
 
     await updateTaskStatus(taskId, {
       status: "completed",
       draft: aiResult.article,
-      totalCost,
+      totalCost: totalCostStr,
       completedAt: new Date(),
       services: results.map((r) => ({
         name: r.service,
@@ -185,29 +159,19 @@ export async function POST(req: Request) {
       })),
     });
 
-    emitSSE(sessionId, {
-      step: "complete",
-      totalCost,
-      taskId,
-    });
+    emitSSE(sessionId, { step: "complete", totalCost: totalCostStr, taskId });
 
     return NextResponse.json({
       success: true,
       taskId,
       draft: aiResult.article,
       results,
-      totalCost,
+      totalCost: totalCostStr,
     });
   } catch (error: unknown) {
-    const message =
-      error instanceof Error ? error.message : "Agent task failed";
+    const message = error instanceof Error ? error.message : "Agent task failed";
     console.error("[agent/run] Error:", message);
-
-    emitSSE(sessionId, {
-      step: "error",
-      message,
-    });
-
+    emitSSE(sessionId, { step: "error", message });
     return NextResponse.json({ error: message }, { status: 500 });
   }
 }

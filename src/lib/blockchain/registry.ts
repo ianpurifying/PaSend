@@ -1,6 +1,6 @@
 import { Contract } from "ethers";
 import { getMorphProvider } from "./provider";
-import { getAgentWallet } from "./wallet";
+import { getAgentSigner } from "./wallet";
 import { MORPH_CONFIG } from "@/lib/x402/constants";
 
 const REGISTRY_ABI = [
@@ -19,7 +19,7 @@ function getRegistryContract(writable = false): Contract {
   if (!address) {
     throw new Error("PASEND_REGISTRY_ADDRESS not set");
   }
-  const signerOrProvider = writable ? getAgentWallet() : getMorphProvider();
+  const signerOrProvider = writable ? getAgentSigner() : getMorphProvider();
   return new Contract(address, REGISTRY_ABI, signerOrProvider);
 }
 

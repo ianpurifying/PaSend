@@ -46,7 +46,7 @@ export async function GET(req: Request) {
           );
 
           // Close stream when task completes or errors fatally
-          if (event.step === "complete") {
+          if (event.step === "complete" || event.step === "error") {
             clearInterval(heartbeat);
             setTimeout(() => {
               try {

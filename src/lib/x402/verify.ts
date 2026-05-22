@@ -1,5 +1,6 @@
-import { Contract, Wallet, TypedDataDomain, TypedDataField, NonceManager } from "ethers";
+import { Contract, Wallet, TypedDataDomain, TypedDataField } from "ethers";
 import { getMorphProvider } from "@/lib/blockchain/provider";
+import { getAgentSigner } from "@/lib/blockchain/wallet";
 // eslint-disable-next-line @typescript-eslint/no-unused-vars
 import { MORPH_CONFIG, USDC_DECIMALS } from "./constants";
 
@@ -39,8 +40,6 @@ export interface VerifyResult {
   error?: string;
 }
 
-let facilitatorSigner: NonceManager | null = null;
-
 /**
  * Verify an EIP-3009 payment authorization and settle it on-chain.
  *
@@ -54,19 +53,8 @@ export async function verifyAndSettle(
   expectedAmount: bigint
 ): Promise<VerifyResult> {
   try {
-    const provider = getMorphProvider();
-
-    // We need a funded wallet to submit the transaction (pays gas)
-    if (!facilitatorSigner) {
-      const facilitatorKey = process.env.AGENT_PRIVATE_KEY;
-      if (!facilitatorKey) {
-        return { success: false, error: "Facilitator wallet not configured" };
-      }
-      const baseWallet = new Wallet(facilitatorKey, provider);
-      facilitatorSigner = new NonceManager(baseWallet);
-    }
-
-    let usdc = new Contract(MORPH_CONFIG.usdc, USDC_ABI, facilitatorSigner);
+    const signer = getAgentSigner();
+    const usdc = new Contract(MORPH_CONFIG.usdc, USDC_ABI, signer);
 
     // 1. Verify the payment is for the right recipient and amount
     if (payment.to.toLowerCase() !== expectedRecipient.toLowerCase()) {
@@ -121,23 +109,19 @@ export async function verifyAndSettle(
         if (
           errMsg.includes("nonce too low") ||
           errMsg.includes("NONCE_EXPIRED") ||
-          (error as any).code === "NONCE_EXPIRED"
+          (error as { code?: string }).code === "NONCE_EXPIRED"
         ) {
           console.warn("[x402/verify] RPC returned stale nonce, retrying...");
           retries--;
-          if (retries === 0) throw err;
+          if (retries === 0) throw error;
           
-          // Force ethers to fetch a new nonce by recreating the signer
-          const baseWallet = new Wallet(process.env.AGENT_PRIVATE_KEY!, provider);
-          facilitatorSigner = new NonceManager(baseWallet);
-          
-          // Reconnect contract to the fresh signer
-          usdc = usdc.connect(facilitatorSigner) as Contract;
+          // Force ethers to fetch a new nonce safely using the global manager
+          getAgentSigner().reset();
           
           // Wait 2s for RPC to sync
           await new Promise((resolve) => setTimeout(resolve, 2000));
         } else {
-          throw err;
+          throw error;
         }
       }
     }

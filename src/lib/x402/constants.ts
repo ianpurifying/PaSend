@@ -1,12 +1,21 @@
+const requireEnv = (name: string): string => {
+  const value = process.env[name];
+  if (!value) {
+    console.error(`CRITICAL: Environment variable ${name} is missing.`);
+    return ""; // Return empty string to allow build to succeed, but log critical error
+  }
+  return value;
+};
+
 // Morph Hoodi Testnet configuration and service pricing
 export const MORPH_CONFIG = {
   chainId: 2910,
   name: "Morph Hoodi Testnet",
-  rpc: "https://rpc-hoodi.morph.network",
+  rpc: process.env.MORPH_RPC_URL || "https://rpc-hoodi.morph.network",
   explorer: "https://explorer-hoodi.morph.network",
   currencySymbol: "ETH",
-  usdc: process.env.MORPH_USDC_ADDRESS || "",
-  registryAddress: process.env.PASEND_REGISTRY_ADDRESS || "",
+  usdc: requireEnv("MORPH_USDC_ADDRESS"),
+  registryAddress: requireEnv("PASEND_REGISTRY_ADDRESS"),
 };
 
 export const SERVICE_PRICES: Record<string, string> = {
@@ -21,7 +30,7 @@ export const SERVICE_LABELS: Record<string, string> = {
   stock_image: "Stock Image",
 };
 
-export const RECIPIENT_ADDRESS = process.env.RECIPIENT_ADDRESS || "";
+export const RECIPIENT_ADDRESS = requireEnv("RECIPIENT_ADDRESS");
 
 // EIP-3009 type hash constants
 export const TRANSFER_WITH_AUTHORIZATION_TYPEHASH =
