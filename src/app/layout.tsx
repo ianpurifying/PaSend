@@ -35,8 +35,8 @@ export default function RootLayout({
   children: React.ReactNode;
 }>) {
   return (
-    <html lang="en" className={`${inter.variable} dark`}>
-      <body className="min-h-screen bg-slate-950 text-slate-50 font-sans antialiased">
+    <html lang="en" className={`${inter.variable}`}>
+      <body className="min-h-screen font-sans antialiased">
         {children}
       </body>
     </html>

@@ -1,104 +1,110 @@
 "use client";
 
-import { useState } from "react";
+import { useState, useRef, useCallback } from "react";
+import Card from "../ui/Card";
+import Button from "../ui/Button";
+import { Textarea } from "../ui/Input";
+import Icon from "../ui/Icon";
+import { motion } from "framer-motion";
 
 interface TaskPanelProps {
   onRun: (task: string) => void;
   isRunning: boolean;
+  cooldownRemaining: number;
 }
 
 const DEMO_TASKS = [
   "Write a 300-word blog post about coffee farming in Batangas, Philippines",
   "Create an article about remote work tips for Filipino freelancers",
-  "Write about the benefits of using cryptocurrency for international payments",
   "Draft a guide on starting a freelance career on Upwork from the Philippines",
 ];
 
-export default function TaskPanel({ onRun, isRunning }: TaskPanelProps) {
+const DEBOUNCE_MS = 500;
+
+export default function TaskPanel({
+  onRun,
+  isRunning,
+  cooldownRemaining,
+}: TaskPanelProps) {
   const [task, setTask] = useState("");
+  const debounceRef = useRef<ReturnType<typeof setTimeout> | null>(null);
+
+  const isDisabled = isRunning || cooldownRemaining > 0;
+
+  const debouncedRun = useCallback(
+    (taskText: string) => {
+      if (debounceRef.current) clearTimeout(debounceRef.current);
+      debounceRef.current = setTimeout(() => {
+        onRun(taskText);
+      }, DEBOUNCE_MS);
+    },
+    [onRun]
+  );
 
   const handleSubmit = (e: React.FormEvent) => {
     e.preventDefault();
-    if (!task.trim() || isRunning) return;
-    onRun(task.trim());
+    if (!task.trim() || isDisabled) return;
+    debouncedRun(task.trim());
   };
 
   const handleQuickTask = (demoTask: string) => {
-    if (isRunning) return;
+    if (isDisabled) return;
     setTask(demoTask);
-    onRun(demoTask);
+    debouncedRun(demoTask);
   };
 
   return (
-    <div className="glass-card p-6">
-      <h2 className="text-lg font-semibold text-white mb-4 flex items-center gap-2">
-        <span className="text-xl">🚀</span>
-        Run Agent Task
-      </h2>
+    <Card variant="default">
+      <div className="flex items-center gap-2 mb-6">
+        <Icon name="sparkle" className="text-[#0071E3]" size={20} />
+        <h2 className="text-lg font-semibold tracking-tight text-[#1D1D1F]">
+          Run Agent Task
+        </h2>
+      </div>
 
       <form onSubmit={handleSubmit} className="space-y-4">
-        <div>
-          <textarea
-            id="task-input"
-            value={task}
-            onChange={(e) => setTask(e.target.value)}
-            placeholder="Describe what you want your AI agent to create..."
-            className="w-full h-24 px-4 py-3 bg-slate-800/50 border border-slate-700/50 rounded-xl text-white placeholder-slate-500 resize-none focus:outline-none focus:ring-2 focus:ring-indigo-500/50 focus:border-indigo-500/50 transition-all text-sm"
-            disabled={isRunning}
-          />
-        </div>
+        <Textarea
+          id="task-input"
+          value={task}
+          onChange={(e) => setTask(e.target.value)}
+          placeholder="Describe what you want your AI agent to create..."
+          disabled={isDisabled}
+          className="h-[100px] text-sm"
+        />
 
-        <button
-          id="run-agent-btn"
+        <Button
           type="submit"
-          disabled={isRunning || !task.trim()}
-          className="btn-primary w-full flex items-center justify-center gap-2 text-sm"
+          variant="primary"
+          disabled={isDisabled || !task.trim()}
+          loading={isRunning}
+          className="w-full text-[15px]"
         >
-          {isRunning ? (
-            <>
-              <svg
-                className="animate-spin h-4 w-4"
-                viewBox="0 0 24 24"
-                fill="none"
-              >
-                <circle
-                  className="opacity-25"
-                  cx="12"
-                  cy="12"
-                  r="10"
-                  stroke="currentColor"
-                  strokeWidth="4"
-                />
-                <path
-                  className="opacity-75"
-                  fill="currentColor"
-                  d="M4 12a8 8 0 018-8V0C5.373 0 0 5.373 0 12h4z"
-                />
-              </svg>
-              Agent Running...
-            </>
-          ) : (
-            <>🚀 Run Agent Task</>
-          )}
-        </button>
+          {!isRunning && <Icon name="send" size={16} />}
+          {isRunning
+            ? "Agent Running..."
+            : cooldownRemaining > 0
+            ? `Cooldown (${cooldownRemaining}s)`
+            : "Run Agent Task"}
+        </Button>
       </form>
 
-      {/* Quick demo tasks */}
-      <div className="mt-4 pt-4 border-t border-slate-700/30">
-        <p className="text-xs text-slate-500 mb-2">Quick demo tasks:</p>
+      <div className="mt-6 pt-5 border-t border-[#E5E5E5]">
+        <p className="text-xs font-medium text-[#8E8E93] mb-3">Quick demo tasks:</p>
         <div className="flex flex-wrap gap-2">
           {DEMO_TASKS.map((demoTask, i) => (
-            <button
+            <motion.button
               key={i}
+              whileHover={!isDisabled ? { scale: 1.02 } : {}}
+              whileTap={!isDisabled ? { scale: 0.98 } : {}}
               onClick={() => handleQuickTask(demoTask)}
-              disabled={isRunning}
-              className="text-xs px-3 py-1.5 rounded-lg bg-slate-800/50 border border-slate-700/30 text-slate-400 hover:text-white hover:border-indigo-500/30 hover:bg-indigo-500/10 transition-all disabled:opacity-50 disabled:cursor-not-allowed"
+              disabled={isDisabled}
+              className="text-[13px] px-3.5 py-2 rounded-xl bg-[#F5F5F7] text-[#6E6E73] hover:text-[#1D1D1F] hover:bg-[#E5E5E5] transition-colors disabled:opacity-50 disabled:cursor-not-allowed text-left leading-snug"
             >
-              {demoTask.slice(0, 50)}...
-            </button>
+              {demoTask.length > 55 ? `${demoTask.slice(0, 55)}...` : demoTask}
+            </motion.button>
           ))}
         </div>
       </div>
-    </div>
+    </Card>
   );
 }

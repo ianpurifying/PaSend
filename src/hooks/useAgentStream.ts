@@ -33,6 +33,7 @@ export function useAgentStream(sessionId: string | null) {
 
     const es = new EventSource(`/api/agent/stream?sessionId=${sessionId}`);
     eventSourceRef.current = es;
+    // eslint-disable-next-line react-hooks/set-state-in-effect
     setStatus("running");
     setEvents([]);
 

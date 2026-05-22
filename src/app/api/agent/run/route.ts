@@ -1,8 +1,17 @@
 import { NextResponse } from "next/server";
-import { runAgentDecision } from "@/lib/ai/gemini";
-import { x402Fetch } from "@/lib/x402/client";
+import { runUnifiedOrchestrator } from "@/lib/ai/gemini";
+import { buildGrammarResult } from "@/lib/services/grammar";
+import { buildSEOResult } from "@/lib/services/seo";
+import { findStockImage } from "@/lib/services/image";
+import { signTransferAuthorization, verifyAndSettle } from "@/lib/x402/verify";
 import { getAgentWallet } from "@/lib/blockchain/wallet";
-import { SERVICE_PRICES, SERVICE_LABELS } from "@/lib/x402/constants";
+import {
+  SERVICE_PRICES,
+  SERVICE_LABELS,
+  RECIPIENT_ADDRESS,
+  MORPH_CONFIG,
+  parseUSDC,
+} from "@/lib/x402/constants";
 import { emitSSE } from "@/lib/sse/emitter";
 import {
   logAgentTask,
@@ -10,17 +19,15 @@ import {
   updateTaskStatus,
 } from "@/lib/firebase/collections";
 import { recordPayment } from "@/lib/blockchain/registry";
-import { parseUSDC, RECIPIENT_ADDRESS } from "@/lib/x402/constants";
 
 /**
  * POST /api/agent/run
  *
- * Main entry point for running an AI agent task.
- * Flow:
- * 1. Call Gemini to generate draft + decide services
- * 2. Execute each service via x402 payment
- * 3. Log everything to Firestore
- * 4. Emit SSE events for real-time dashboard updates
+ * Refactored single-orchestrator architecture:
+ * 1. ONE Gemini call → article + grammar + seo + imageQuery
+ * 2. Local analysis merged with AI SEO data
+ * 3. Direct internal function calls (no HTTP round-trips)
+ * 4. Sequential x402 payments with inline signing + settlement
  */
 export async function POST(req: Request) {
   const { task, sessionId } = (await req.json()) as {
@@ -45,22 +52,26 @@ export async function POST(req: Request) {
       totalCost: "0",
     });
 
-    // 2. Call Gemini to generate draft + decide services
+    // ─── Phase 1: AI Generation (single Gemini call) ───────────────
     emitSSE(sessionId, {
       step: "generating",
       message: "AI is generating your content...",
     });
 
-    const { draft, serviceCalls } = await runAgentDecision(task);
+    const aiResult = await runUnifiedOrchestrator(task);
 
     emitSSE(sessionId, {
       step: "draft_complete",
-      draft,
+      draft: aiResult.article,
     });
 
-    // 3. Execute each service call via x402 payment
+    // ─── Phase 2: Build service results (internal, no HTTP) ────────
+    const grammarResult = buildGrammarResult(aiResult.article, aiResult.grammar);
+    const seoResult = buildSEOResult(aiResult.article, aiResult.seo);
+    const imageResult = await findStockImage(aiResult.imageQuery);
+
+    // ─── Phase 3: x402 Payments (sequential, inline) ──────────────
     const wallet = getAgentWallet();
-    const baseUrl = getBaseUrl(req);
     const results: Array<{
       service: string;
       data: Record<string, unknown>;
@@ -68,32 +79,54 @@ export async function POST(req: Request) {
       cost: string;
     }> = [];
 
-    for (const call of serviceCalls) {
-      const serviceName = call.name;
-      const price = SERVICE_PRICES[serviceName] || "0.01";
+    // Define the 3 services and their pre-computed results
+    const servicePayloads: Array<{
+      name: string;
+      result: Record<string, unknown>;
+    }> = [
+      { name: "grammar_check", result: grammarResult as unknown as Record<string, unknown> },
+      { name: "seo_analysis", result: seoResult as unknown as Record<string, unknown> },
+      { name: "stock_image", result: imageResult as unknown as Record<string, unknown> },
+    ];
+
+    for (const svc of servicePayloads) {
+      const price = SERVICE_PRICES[svc.name] || "0.01";
+      const label = SERVICE_LABELS[svc.name] || svc.name;
 
       emitSSE(sessionId, {
         step: "paying",
-        service: SERVICE_LABELS[serviceName] || serviceName,
+        service: label,
         price,
       });
 
       try {
-        // Build service URL
-        const serviceUrl = buildServiceUrl(
-          baseUrl,
-          serviceName,
-          call.args as Record<string, unknown>
+        // Sign EIP-3009 authorization
+        const amount = parseUSDC(price);
+        const payment = await signTransferAuthorization(
+          wallet,
+          RECIPIENT_ADDRESS,
+          amount,
+          MORPH_CONFIG.usdc
         );
 
-        // Execute x402 payment + service call
-        const { data, txHash, cost } = await x402Fetch(serviceUrl, wallet);
+        // Verify and settle on-chain
+        const settlement = await verifyAndSettle(
+          payment,
+          RECIPIENT_ADDRESS,
+          amount
+        );
 
-        // Log transaction to Firestore
+        if (!settlement.success) {
+          throw new Error(settlement.error || "Settlement failed");
+        }
+
+        const txHash = settlement.txHash || "";
+
+        // Log to Firestore
         await logTransaction({
           taskId,
-          service: serviceName as "grammar_check" | "seo_analysis" | "stock_image",
-          amount: cost || price,
+          service: svc.name as "grammar_check" | "seo_analysis" | "stock_image",
+          amount: price,
           txHash,
           fromAddress: wallet.address,
           toAddress: RECIPIENT_ADDRESS,
@@ -101,47 +134,47 @@ export async function POST(req: Request) {
           status: "confirmed",
         });
 
-        // Record on-chain (non-blocking — don't let registry failure break the demo)
-        recordPayment(
-          RECIPIENT_ADDRESS,
-          parseUSDC(price),
-          serviceName
-        ).catch((err) =>
-          console.warn(`[agent] Registry recordPayment failed (non-critical):`, err)
+        // Record on-chain (non-blocking)
+        recordPayment(RECIPIENT_ADDRESS, amount, svc.name).catch((err) =>
+          console.warn("[agent] Registry recordPayment failed (non-critical):", err)
         );
 
-        results.push({ service: serviceName, data, txHash, cost: cost || price });
+        results.push({
+          service: svc.name,
+          data: { result: svc.result },
+          txHash,
+          cost: price,
+        });
 
         emitSSE(sessionId, {
           step: "paid",
-          service: SERVICE_LABELS[serviceName] || serviceName,
+          service: label,
           txHash,
-          cost: cost || price,
-          result: data,
+          cost: price,
+          result: { result: svc.result },
         });
       } catch (serviceError: unknown) {
         const errMsg =
           serviceError instanceof Error
             ? serviceError.message
-            : "Service call failed";
-        console.error(`[agent] Service ${serviceName} failed:`, errMsg);
+            : "Service payment failed";
+        console.error(`[agent] Service ${svc.name} failed:`, errMsg);
 
         emitSSE(sessionId, {
           step: "error",
-          message: `${SERVICE_LABELS[serviceName] || serviceName} failed: ${errMsg}`,
+          message: `${label} failed: ${errMsg}`,
         });
       }
     }
 
-    // 4. Calculate total cost
+    // ─── Phase 4: Finalize ─────────────────────────────────────────
     const totalCost = results
       .reduce((sum, r) => sum + parseFloat(r.cost), 0)
       .toFixed(2);
 
-    // 5. Update task in Firestore
     await updateTaskStatus(taskId, {
       status: "completed",
-      draft,
+      draft: aiResult.article,
       totalCost,
       completedAt: new Date(),
       services: results.map((r) => ({
@@ -152,7 +185,6 @@ export async function POST(req: Request) {
       })),
     });
 
-    // 6. Emit completion event
     emitSSE(sessionId, {
       step: "complete",
       totalCost,
@@ -162,12 +194,13 @@ export async function POST(req: Request) {
     return NextResponse.json({
       success: true,
       taskId,
-      draft,
+      draft: aiResult.article,
       results,
       totalCost,
     });
   } catch (error: unknown) {
-    const message = error instanceof Error ? error.message : "Agent task failed";
+    const message =
+      error instanceof Error ? error.message : "Agent task failed";
     console.error("[agent/run] Error:", message);
 
     emitSSE(sessionId, {
@@ -177,41 +210,4 @@ export async function POST(req: Request) {
 
     return NextResponse.json({ error: message }, { status: 500 });
   }
-}
-
-/**
- * Get the base URL of the current deployment
- */
-function getBaseUrl(req: Request): string {
-  const url = new URL(req.url);
-  return `${url.protocol}//${url.host}`;
-}
-
-/**
- * Build the service endpoint URL with query parameters
- */
-function buildServiceUrl(
-  baseUrl: string,
-  serviceName: string,
-  args: Record<string, unknown>
-): string {
-  const serviceRoutes: Record<string, string> = {
-    grammar_check: "/api/services/grammar-check",
-    seo_analysis: "/api/services/seo-analysis",
-    stock_image: "/api/services/stock-image",
-  };
-
-  const route = serviceRoutes[serviceName];
-  if (!route) throw new Error(`Unknown service: ${serviceName}`);
-
-  const url = new URL(route, baseUrl);
-
-  // Map function args to query parameters
-  if (serviceName === "stock_image" && args.query) {
-    url.searchParams.set("query", String(args.query));
-  } else if (args.text) {
-    url.searchParams.set("text", String(args.text));
-  }
-
-  return url.toString();
 }

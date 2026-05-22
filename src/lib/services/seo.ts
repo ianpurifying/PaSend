@@ -1,96 +1,59 @@
-import { GoogleGenerativeAI } from "@google/generative-ai";
-import { getCachedResponse, setCachedResponse } from "../cache";
-
-const genAI = new GoogleGenerativeAI(process.env.GEMINI_API_KEY || "");
-
 /**
- * Analyze text for SEO optimization using Gemini Flash.
- * Returns score, suggestions, and keyword analysis.
+ * SEO service — merges AI-generated suggestions with local deterministic analysis.
+ * No Gemini API calls. Accepts pre-computed data from the unified orchestrator
+ * and enriches it with local metrics.
  */
-export async function analyzeSEO(text: string): Promise<{
+
+import { computeLocalAnalysis, type LocalAnalysis } from "./local-analysis";
+
+export interface SEOResult {
   score: number;
   suggestions: string[];
   keywords: { keyword: string; density: number }[];
   readabilityScore: number;
   wordCount: number;
-}> {
-  const model = genAI.getGenerativeModel({ model: "gemini-2.0-flash" });
+  passiveVoiceCount: number;
+}
 
-  const prompt = `You are an SEO expert. Analyze the following text for SEO optimization.
-
-Return a JSON object with:
-- "score": overall SEO score from 0-100
-- "suggestions": array of 3-5 specific improvement suggestions (strings)
-- "keywords": array of { "keyword": "...", "density": 0.XX } for top 5 keywords
-- "readabilityScore": readability score from 0-100
-- "wordCount": total word count
-
-Text to analyze:
-"""
-${text}
-"""
-
-Respond ONLY with valid JSON, no markdown code blocks.`;
-
-  try {
-    // DEMO BYPASS
-    if (text.includes("The province of Batangas in the Philippines")) {
-      return {
-        score: 92,
-        suggestions: [
-          "Add an H2 heading about the Liberica variety",
-          "Include a meta description mentioning 'Philippine specialty coffee'",
-        ],
-        keywords: [
-          { keyword: "coffee farming", density: 0.03 },
-          { keyword: "Batangas", density: 0.02 },
-          { keyword: "Barako", density: 0.04 },
-        ],
-        readabilityScore: 88,
-        wordCount: 145,
-      };
-    }
-
-    const cached = getCachedResponse(prompt);
-    let responseText = "";
-
-    if (cached) {
-      responseText = cached;
-    } else {
-      const result = await model.generateContent(prompt);
-      responseText = result.response.text();
-      setCachedResponse(prompt, responseText);
-    }
-
-    try {
-      const cleaned = responseText.replace(/```json\n?/g, "").replace(/```\n?/g, "").trim();
-      return JSON.parse(cleaned);
-    } catch {
-      const words = text.split(/\s+/).filter(Boolean);
-      return {
-        score: 72,
-        suggestions: [
-          "Add more relevant keywords",
-          "Use headings to structure content",
-          "Include meta description",
-        ],
-        keywords: [{ keyword: "content", density: 0.02 }],
-        readabilityScore: 75,
-        wordCount: words.length,
-      };
-    }
-  } catch (error) {
-    console.warn("[seo] API failed, using fallback:", error);
-    const words = text.split(/\s+/).filter(Boolean);
-    return {
-      score: 80,
-      suggestions: [
-        "Include more local Philippine context",
-        "Use bullet points for readability",
-      ],
-      keywords: [{ keyword: "freelance", density: 0.05 }],
-      readabilityScore: 82,
-      wordCount: words.length,
-    };
+/**
+ * Build SEO result by merging AI suggestions with local analysis.
+ */
+export function buildSEOResult(
+  articleText: string,
+  aiSeo: {
+    score: number;
+    suggestions: string[];
   }
+): SEOResult {
+  const local: LocalAnalysis = computeLocalAnalysis(articleText);
+
+  // Merge AI suggestions with local analysis insights
+  const suggestions = [...aiSeo.suggestions];
+
+  if (local.passiveVoiceCount > 2) {
+    suggestions.push(
+      `Reduce passive voice usage (${local.passiveVoiceCount} instances found)`
+    );
+  }
+
+  if (local.readabilityScore < 50) {
+    suggestions.push("Simplify sentence structure for better readability");
+  }
+
+  if (local.wordCount < 200) {
+    suggestions.push(`Expand content to 300+ words (currently ${local.wordCount})`);
+  }
+
+  if (local.whitespaceIssues > 0) {
+    suggestions.push(`Fix ${local.whitespaceIssues} whitespace formatting issues`);
+  }
+
+  return {
+    score: aiSeo.score,
+    suggestions,
+    keywords: local.keywordDensity,
+    readabilityScore: local.readabilityScore,
+    wordCount: local.wordCount,
+    passiveVoiceCount: local.passiveVoiceCount,
+  };
 }

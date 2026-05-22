@@ -1,5 +1,6 @@
 import { Contract, Wallet, TypedDataDomain, TypedDataField, NonceManager } from "ethers";
 import { getMorphProvider } from "@/lib/blockchain/provider";
+// eslint-disable-next-line @typescript-eslint/no-unused-vars
 import { MORPH_CONFIG, USDC_DECIMALS } from "./constants";
 
 /**
@@ -115,12 +116,12 @@ export async function verifyAndSettle(
           txHash: receipt.hash,
           blockNumber: receipt.blockNumber,
         };
-      } catch (err: any) {
-        const errMsg = err.message || "";
+      } catch (error: unknown) {
+        const errMsg = error instanceof Error ? error.message : "";
         if (
           errMsg.includes("nonce too low") ||
           errMsg.includes("NONCE_EXPIRED") ||
-          err.code === "NONCE_EXPIRED"
+          (error as any).code === "NONCE_EXPIRED"
         ) {
           console.warn("[x402/verify] RPC returned stale nonce, retrying...");
           retries--;

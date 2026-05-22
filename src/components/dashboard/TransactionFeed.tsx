@@ -1,6 +1,9 @@
 "use client";
 
 import { useEffect, useState } from "react";
+import Card from "../ui/Card";
+import Icon, { IconName } from "../ui/Icon";
+import { motion, AnimatePresence } from "framer-motion";
 
 interface Transaction {
   id: string;
@@ -12,16 +15,26 @@ interface Transaction {
   explorerUrl: string;
 }
 
-const SERVICE_ICONS: Record<string, string> = {
-  grammar_check: "📝",
-  seo_analysis: "📊",
-  stock_image: "🖼️",
+const SERVICE_ICONS: Record<string, IconName> = {
+  grammar_check: "document",
+  seo_analysis: "chart",
+  stock_image: "image",
 };
 
 const SERVICE_NAMES: Record<string, string> = {
   grammar_check: "Grammar Check",
   seo_analysis: "SEO Analysis",
   stock_image: "Stock Image",
+};
+
+const formatTimeAgo = (timestamp: string) => {
+  const diff = Date.now() - new Date(timestamp).getTime();
+  const mins = Math.floor(diff / 60000);
+  if (mins < 1) return "Just now";
+  if (mins < 60) return `${mins}m ago`;
+  const hours = Math.floor(mins / 60);
+  if (hours < 24) return `${hours}h ago`;
+  return `${Math.floor(hours / 24)}d ago`;
 };
 
 export default function TransactionFeed({
@@ -49,83 +62,84 @@ export default function TransactionFeed({
     fetchTransactions();
   }, [refreshKey]);
 
-  const formatTimeAgo = (timestamp: string) => {
-    const diff = Date.now() - new Date(timestamp).getTime();
-    const mins = Math.floor(diff / 60000);
-    if (mins < 1) return "just now";
-    if (mins < 60) return `${mins}m ago`;
-    const hours = Math.floor(mins / 60);
-    if (hours < 24) return `${hours}h ago`;
-    return `${Math.floor(hours / 24)}d ago`;
-  };
+
 
   return (
-    <div className="glass-card p-6">
-      <h2 className="text-lg font-semibold text-white mb-4 flex items-center gap-2">
-        <span className="text-xl">📜</span>
-        Transaction Feed
-        <span className="ml-auto text-xs text-slate-500 font-normal">
-          Morph Hoodi Testnet
-        </span>
-      </h2>
-
-      {loading ? (
-        <div className="space-y-3">
-          {[...Array(4)].map((_, i) => (
-            <div key={i} className="h-14 rounded-lg shimmer" />
-          ))}
+    <Card variant="default" className="flex flex-col h-full max-h-[400px]">
+      <div className="flex items-center justify-between mb-6">
+        <div className="flex items-center gap-2">
+          <Icon name="scroll" className="text-[#1D1D1F]" size={20} />
+          <h2 className="text-lg font-semibold tracking-tight text-[#1D1D1F]">
+            Transaction Feed
+          </h2>
         </div>
-      ) : transactions.length === 0 ? (
-        <div className="flex flex-col items-center justify-center py-8 text-slate-500">
-          <div className="text-4xl mb-3">📭</div>
-          <p className="text-sm">No transactions yet. Run a task!</p>
-        </div>
-      ) : (
-        <div className="space-y-2 max-h-96 overflow-y-auto">
-          {transactions.map((tx, i) => (
-            <div
-              key={tx.id || i}
-              className="flex items-center gap-3 p-3 rounded-lg bg-slate-800/30 hover:bg-slate-800/50 transition-all fade-in-up group"
-              style={{ animationDelay: `${i * 30}ms` }}
-            >
-              {/* Status icon */}
-              <div className="relative">
-                <span className="text-lg">
-                  {SERVICE_ICONS[tx.service] || "💰"}
-                </span>
-                {tx.status === "confirmed" && (
-                  <span className="absolute -bottom-0.5 -right-0.5 h-2.5 w-2.5 rounded-full bg-emerald-400 border border-slate-800" />
-                )}
-              </div>
+      </div>
 
-              {/* Service info */}
-              <div className="flex-1 min-w-0">
-                <div className="text-sm font-medium text-white">
-                  {SERVICE_NAMES[tx.service] || tx.service}
-                </div>
-                <div className="text-xs text-slate-500">
-                  {formatTimeAgo(tx.timestamp)}
-                </div>
-              </div>
-
-              {/* Amount */}
-              <div className="text-right shrink-0">
-                <div className="text-sm font-semibold text-emerald-400">
-                  -${tx.amount}
-                </div>
-                <a
-                  href={tx.explorerUrl}
-                  target="_blank"
-                  rel="noopener noreferrer"
-                  className="text-[10px] text-slate-600 hover:text-indigo-400 font-mono transition-colors"
+      <div className="flex-1 overflow-y-auto pr-2 -mr-2">
+        {loading ? (
+          <div className="space-y-3">
+            {[...Array(4)].map((_, i) => (
+              <div key={i} className="h-[60px] rounded-xl bg-[#F5F5F7] animate-pulse" />
+            ))}
+          </div>
+        ) : transactions.length === 0 ? (
+          <div className="flex flex-col items-center justify-center py-10 text-[#8E8E93]">
+            <Icon name="scroll" size={40} className="mb-4 text-[#D1D1D6]" />
+            <p className="text-[15px]">No transactions yet. Run a task!</p>
+          </div>
+        ) : (
+          <div className="space-y-1">
+            <AnimatePresence initial={false}>
+              {transactions.map((tx, i) => (
+                <motion.div
+                  key={tx.id || i}
+                  initial={{ opacity: 0, y: 8 }}
+                  animate={{ opacity: 1, y: 0 }}
+                  transition={{ duration: 0.3, delay: i * 0.05, ease: [0.16, 1, 0.3, 1] }}
+                  className="flex items-center gap-3 p-3 rounded-xl hover:bg-[#F5F5F7] transition-colors group"
                 >
-                  {tx.txHash?.slice(0, 6)}...{tx.txHash?.slice(-4)}
-                </a>
-              </div>
-            </div>
-          ))}
-        </div>
-      )}
-    </div>
+                  <div className="h-10 w-10 rounded-full bg-[#F5F5F7] flex items-center justify-center shrink-0 border border-[#E5E5E5]">
+                    <Icon name={SERVICE_ICONS[tx.service] || "creditCard"} size={18} className="text-[#1D1D1F]" />
+                  </div>
+
+                  <div className="flex-1 min-w-0">
+                    <div className="text-[14px] font-medium text-[#1D1D1F]">
+                      {SERVICE_NAMES[tx.service] || tx.service}
+                    </div>
+                    <div className="flex items-center gap-1.5 text-[12px] text-[#8E8E93]">
+                      <span>{formatTimeAgo(tx.timestamp)}</span>
+                      {tx.status === "confirmed" && (
+                        <>
+                          <span>·</span>
+                          <span className="text-[#34C759] flex items-center gap-1">
+                            <span className="h-1.5 w-1.5 rounded-full bg-[#34C759]" />
+                            Confirmed
+                          </span>
+                        </>
+                      )}
+                    </div>
+                  </div>
+
+                  <div className="text-right shrink-0">
+                    <div className="text-[14px] font-medium text-[#1D1D1F]">
+                      ${tx.amount}
+                    </div>
+                    <a
+                      href={tx.explorerUrl}
+                      target="_blank"
+                      rel="noopener noreferrer"
+                      className="text-[11px] font-mono text-[#8E8E93] hover:text-[#0071E3] transition-colors flex items-center gap-1 justify-end mt-0.5"
+                    >
+                      {tx.txHash?.slice(0, 6)}...
+                      <Icon name="externalLink" size={10} />
+                    </a>
+                  </div>
+                </motion.div>
+              ))}
+            </AnimatePresence>
+          </div>
+        )}
+      </div>
+    </Card>
   );
 }
