@@ -181,7 +181,7 @@ export default function FreelancerPayoutsPage() {
                   </span>
                 </p>
                 <p className="text-sm text-[--color-text-secondary] mt-0.5">
-                  ${balanceUsd.toFixed(2)} USD
+                  ≈ ${balanceUsd.toFixed(2)}
                 </p>
               </>
             )}
@@ -200,10 +200,13 @@ export default function FreelancerPayoutsPage() {
               </div>
             </div>
             <p className="text-2xl font-bold text-[--color-text-primary] tracking-tight">
-              ${pendingEscrowUsd.toFixed(2)}
+              {pendingEscrowEth.toFixed(4)}{" "}
+              <span className="text-sm font-medium text-[--color-text-muted]">
+                ETH
+              </span>
             </p>
             <p className="text-sm text-[--color-text-secondary] mt-0.5">
-              ≈ {pendingEscrowEth.toFixed(6)} ETH
+              ≈ ${pendingEscrowUsd.toFixed(2)}
             </p>
           </CardContent>
         </Card>
@@ -227,10 +230,13 @@ export default function FreelancerPayoutsPage() {
             ) : (
               <>
                 <p className="text-2xl font-bold text-[--color-text-primary] tracking-tight">
-                  ${totalEarnedUsd.toFixed(2)}
+                  {totalEarnedEth.toFixed(4)}{" "}
+                  <span className="text-sm font-medium text-[--color-text-muted]">
+                    ETH
+                  </span>
                 </p>
                 <p className="text-sm text-[--color-text-secondary] mt-0.5">
-                  ≈ {totalEarnedEth.toFixed(6)} ETH
+                  ≈ ${totalEarnedUsd.toFixed(2)}
                 </p>
               </>
             )}

@@ -115,7 +115,7 @@ export default function AgentActivity({ events, status }: AgentActivityProps) {
                         : event.step === "paid" && event.service
                           ? `${event.service} — Paid`
                           : event.step === "complete"
-                            ? `All done! Total: $${event.totalCost} USDC`
+                            ? `All done! Total: ${event.totalCost} ETH`
                             : event.step === "error"
                               ? event.message
                               : event.step === "generating"
@@ -176,7 +176,7 @@ export default function AgentActivity({ events, status }: AgentActivityProps) {
                     <div className="mt-2 flex items-center gap-3">
                       {event.step === "paying" && event.price && (
                         <span className="text-[11px] text-[#8E8E93] font-medium">
-                          ${event.price} USDC
+                          {event.price} ETH
                         </span>
                       )}
                       {event.step === "paid" && event.txHash && (
@@ -192,7 +192,7 @@ export default function AgentActivity({ events, status }: AgentActivityProps) {
                       )}
                       {event.step === "paid" && event.cost && (
                         <span className="text-[11px] font-medium text-[#1D1D1F]">
-                          Cost: ${event.cost}
+                          Cost: {event.cost} ETH
                         </span>
                       )}
                     </div>

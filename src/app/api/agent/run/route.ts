@@ -3,15 +3,14 @@ import { runUnifiedOrchestrator } from "@/lib/ai/gemini";
 import { buildGrammarResult } from "@/lib/services/grammar";
 import { buildSEOResult } from "@/lib/services/seo";
 import { findStockImage } from "@/lib/services/image";
-import { signTransferAuthorization, verifyAndSettle } from "@/lib/x402/verify";
+import { executeNativeTransfer } from "@/lib/x402/verify";
 import { getAgentWallet } from "@/lib/blockchain/wallet";
 import {
   SERVICE_PRICES,
   SERVICE_LABELS,
   RECIPIENT_ADDRESS,
-  MORPH_CONFIG,
-  parseUSDC,
-  formatUSDC,
+  parseETH,
+  formatETH,
 } from "@/lib/x402/constants";
 import { emitSSE } from "@/lib/sse/emitter";
 import {
@@ -73,14 +72,13 @@ export async function POST(req: Request) {
 
     // Execute all 3 payments in parallel
     const paymentPromises = servicePayloads.map(async (svc) => {
-      const price = SERVICE_PRICES[svc.name] || "0.01";
+      const price = SERVICE_PRICES[svc.name] || "0.000003";
       const label = SERVICE_LABELS[svc.name] || svc.name;
-      const amount = parseUSDC(price);
+      const amount = parseETH(price);
 
       emitSSE(sessionId, { step: "paying", service: label, price });
 
-      const payment = await signTransferAuthorization(wallet, RECIPIENT_ADDRESS, amount, MORPH_CONFIG.usdc);
-      const settlement = await verifyAndSettle(payment, RECIPIENT_ADDRESS, amount);
+      const settlement = await executeNativeTransfer(wallet, RECIPIENT_ADDRESS, amount);
 
       if (!settlement.success) {
         throw new Error(settlement.error || "Settlement failed");
@@ -144,7 +142,7 @@ export async function POST(req: Request) {
     }
 
     // ─── Phase 4: Finalize ─────────────────────────────────────────
-    const totalCostStr = formatUSDC(totalCostBigInt);
+    const totalCostStr = formatETH(totalCostBigInt);
 
     await updateTaskStatus(taskId, {
       status: "completed",

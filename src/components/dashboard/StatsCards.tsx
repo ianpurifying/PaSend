@@ -36,8 +36,8 @@ export default function StatsCards({ refreshKey }: { refreshKey: number }) {
   const cards = [
     {
       label: "Total Spent",
-      value: `$${stats.totalSpent}`,
-      sublabel: "USDC on Morph",
+      value: `${stats.totalSpent} ETH`,
+      sublabel: "ETH on Morph",
       icon: "creditCard" as const,
       color: "text-[#0071E3]",
     },

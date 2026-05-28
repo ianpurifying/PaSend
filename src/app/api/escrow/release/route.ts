@@ -126,24 +126,10 @@ export async function POST(req: Request) {
           ? chainError.message
           : "On-chain release failed";
 
-      // Check if the error is about escrow not being funded on-chain
-      // This can happen if the escrow was only created in Firestore without an actual on-chain tx
-      // In that case, we proceed with a Firestore-only release
-      if (
-        chainMsg.includes("Escrow not funded") ||
-        chainMsg.includes("revert") ||
-        chainMsg.includes("CALL_EXCEPTION")
-      ) {
-        console.log(
-          "[escrow/release] On-chain escrow not found, proceeding with Firestore-only release"
-        );
-        txHash = `sim_${Date.now()}_${jobId.slice(0, 8)}`;
-      } else {
-        return NextResponse.json(
-          { error: `Release failed: ${chainMsg}` },
-          { status: 500 }
-        );
-      }
+      return NextResponse.json(
+        { error: `Release failed on-chain: ${chainMsg}. Please ensure the escrow was funded with ETH.` },
+        { status: 500 }
+      );
     }
 
     // 6. Update Firestore records

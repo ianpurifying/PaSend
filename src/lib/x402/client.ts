@@ -1,14 +1,14 @@
 import { Wallet } from "ethers";
-import { signTransferAuthorization } from "./verify";
-import { MORPH_CONFIG, parseUSDC } from "./constants";
+import { executeNativeTransfer } from "./verify";
+import { parseETH } from "./constants";
 
 /**
  * x402-aware fetch client for the AI agent.
  *
  * Handles the full x402 payment flow:
  * 1. Makes initial request to the paywalled endpoint
- * 2. If 402 received, signs EIP-3009 authorization with agent wallet
- * 3. Retries request with X-PAYMENT header containing signed auth
+ * 2. If 402 received, executes native ETH transfer
+ * 3. Retries request with X-PAYMENT header containing txHash
  * 4. Returns the final response
  */
 export async function x402Fetch(
@@ -48,25 +48,22 @@ export async function x402Fetch(
     throw new Error("402 response missing payment requirements");
   }
 
-  const { payTo, maxAmountRequired, asset } = accept;
-  const amount = parseUSDC(maxAmountRequired);
-  const usdcAddress = asset || MORPH_CONFIG.usdc;
+  const { payTo, maxAmountRequired } = accept;
+  const amount = parseETH(maxAmountRequired);
 
-  // Step 3: Sign EIP-3009 authorization
-  const payment = await signTransferAuthorization(
-    wallet,
-    payTo,
-    amount,
-    usdcAddress
-  );
+  // Step 3: Execute native ETH transfer
+  const settlement = await executeNativeTransfer(wallet, payTo, amount);
+  if (!settlement.success || !settlement.txHash) {
+    throw new Error(settlement.error || "Payment failed");
+  }
 
-  // Step 4: Retry with X-PAYMENT header
+  // Step 4: Retry with X-PAYMENT header containing txHash
   const paidResponse = await fetch(url, {
     ...options,
     headers: {
       ...options.headers,
       Accept: "application/json",
-      "X-PAYMENT": JSON.stringify(payment),
+      "X-PAYMENT": JSON.stringify({ txHash: settlement.txHash }),
     },
   });
 
@@ -83,7 +80,8 @@ export async function x402Fetch(
 
   return {
     data,
-    txHash: (data as { txHash?: string }).txHash || "",
+    txHash: (data as { txHash?: string }).txHash || settlement.txHash,
     cost: maxAmountRequired,
   };
 }
+

@@ -4,6 +4,7 @@ import { useState } from "react";
 import Link from "next/link";
 import { useIdentity } from "@/contexts/IdentityContext";
 import { useEscrow } from "@/contexts/EscrowContext";
+import { useWalletBalance } from "@/hooks/useWalletBalance";
 import { useEthPrice } from "@/hooks/useEthPrice";
 import { Card, CardContent, CardHeader } from "@/components/ui/Card";
 import StatusBadge from "@/components/ui/StatusBadge";
@@ -26,6 +27,7 @@ export default function ClientEscrowPage() {
   const { isConnected, connect, address } = useIdentity();
   const { escrows, loading, refreshEscrows } = useEscrow();
   const { usdToEth, loading: priceLoading } = useEthPrice();
+  const { fetchBalance } = useWalletBalance();
 
   const [releasingEscrowId, setReleasingEscrowId] = useState<string | null>(null);
   const [releaseStatus, setReleaseStatus] = useState<ReleaseStatus>("idle");
@@ -103,6 +105,7 @@ export default function ClientEscrowPage() {
         amountEth: data.amountEth,
       });
       await refreshEscrows();
+      await fetchBalance();
     } catch (err) {
       setReleaseStatus("error");
       setReleaseResult({

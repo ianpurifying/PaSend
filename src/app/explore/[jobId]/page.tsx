@@ -8,6 +8,7 @@ import {
   CheckCircle, DollarSign,
 } from "lucide-react";
 import { IdentityProvider, useIdentity } from "@/contexts/IdentityContext";
+import { useEthPrice } from "@/hooks/useEthPrice";
 import Nav from "@/components/Nav";
 import Button from "@/components/ui/Button";
 import StatusBadge from "@/components/ui/StatusBadge";
@@ -44,6 +45,7 @@ interface JobDetail {
 function JobDetailContent() {
   const { jobId } = useParams() as { jobId: string };
   const { address, isConnected, connect, provider, signer } = useIdentity();
+  const { usdToEth } = useEthPrice();
   const [job, setJob] = useState<JobDetail | null>(null);
   const [loading, setLoading] = useState(true);
   const [applying, setApplying] = useState(false);
@@ -163,9 +165,9 @@ function JobDetailContent() {
                     </div>
                     <div className="text-right flex-shrink-0">
                       <p className="text-2xl font-bold text-[--color-text-primary]">
-                        ${job.budget.toLocaleString()}
+                        {usdToEth(job.budget).toFixed(4)} ETH
                       </p>
-                      <p className="text-xs text-[--color-text-muted]">USDC Budget</p>
+                      <p className="text-xs text-[--color-text-muted]">≈ ${job.budget.toLocaleString()} USD</p>
                     </div>
                   </div>
 
@@ -230,9 +232,9 @@ function JobDetailContent() {
                         </div>
                         <div className="text-right flex-shrink-0">
                           <p className="text-sm font-semibold text-[--color-text-primary]">
-                            ${m.amount.toLocaleString()}
+                            {usdToEth(m.amount).toFixed(4)} ETH
                           </p>
-                          <p className="text-[10px] text-[--color-text-muted]">{m.percentage}%</p>
+                          <p className="text-[10px] text-[--color-text-muted]">≈ ${m.amount.toLocaleString()} ({m.percentage}%)</p>
                         </div>
                       </div>
                     ))}
@@ -343,10 +345,9 @@ function JobDetailContent() {
                                        if (escrowData.status !== 0n) {
                                          console.log("Escrow already funded on-chain, bypassing funding transaction...");
                                        } else {
-                                         // Use the applicant's bid, but scale it down massively for testnet ETH (e.g. 100 USDC = 0.001 ETH)
-                                         // This prevents CALL_EXCEPTION (insufficient funds) since faucets only give tiny amounts
-                                         const testnetEthAmount = Math.max(Number(app.bid) * 0.00001, 0.000001).toFixed(6);
-                                         const value = ethers.parseEther(testnetEthAmount);
+                                         // Convert the USD bid to exact real-time ETH equivalent
+                                         const realEthAmount = usdToEth(Number(app.bid)).toFixed(18);
+                                         const value = ethers.parseEther(realEthAmount);
                                          
                                          const tx = await escrowContract.fundJob(jobId, app.freelancerAddress, { value });
                                          await tx.wait(); // Wait for confirmation

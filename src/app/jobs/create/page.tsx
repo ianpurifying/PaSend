@@ -8,6 +8,7 @@ import { IdentityProvider, useIdentity } from "@/contexts/IdentityContext";
 import Nav from "@/components/Nav";
 import Button from "@/components/ui/Button";
 import { Card, CardContent, CardHeader, CardFooter } from "@/components/ui/Card";
+import { useEthPrice } from "@/hooks/useEthPrice";
 
 interface MilestoneInput {
   title: string;
@@ -28,6 +29,7 @@ const SKILL_SUGGESTIONS = {
 function JobCreateContent() {
   const router = useRouter();
   const { isConnected, address, connect } = useIdentity();
+  const { usdToEth } = useEthPrice();
   const [step, setStep] = useState(1);
   const [submitting, setSubmitting] = useState(false);
   const [error, setError] = useState("");
@@ -211,7 +213,12 @@ function JobCreateContent() {
                 </div>
                 <div className="grid grid-cols-2 gap-4">
                   <div>
-                    <label className="block text-sm font-medium text-[--color-text-secondary] mb-1.5">Budget (USDC) *</label>
+                    <label className="block text-sm font-medium text-[--color-text-secondary] mb-1.5 flex justify-between">
+                      <span>Budget (USD) *</span>
+                      {budget && !isNaN(parseFloat(budget)) && (
+                        <span className="text-[--color-text-muted] text-xs">≈ {usdToEth(parseFloat(budget)).toFixed(6)} ETH</span>
+                      )}
+                    </label>
                     <input className={inputClass} type="number" placeholder="100" value={budget} onChange={(e) => setBudget(e.target.value)} />
                   </div>
                   <div>
@@ -295,8 +302,10 @@ function JobCreateContent() {
                       <div className="flex-1">
                         <input className={inputClass} type="number" min={0} max={100} placeholder="%" value={m.percentage || ""} onChange={(e) => updateMilestone(i, "percentage", parseInt(e.target.value) || 0)} />
                       </div>
-                      <span className="text-sm font-medium text-[--color-text-secondary] flex-shrink-0">
-                        ${budget ? ((m.percentage / 100) * parseFloat(budget)).toFixed(2) : "0.00"} USDC
+                      <span className="text-sm font-medium text-[--color-text-secondary] flex-shrink-0 text-right">
+                        ${budget ? ((m.percentage / 100) * parseFloat(budget)).toFixed(2) : "0.00"} USD
+                        <br />
+                        <span className="text-xs text-[--color-text-muted]">≈ {budget ? usdToEth((m.percentage / 100) * parseFloat(budget)).toFixed(6) : "0.000000"} ETH</span>
                       </span>
                     </div>
                   </div>
@@ -336,7 +345,10 @@ function JobCreateContent() {
                   </div>
                   <div className="flex justify-between">
                     <span className="text-sm text-[--color-text-muted]">Budget</span>
-                    <span className="text-sm font-bold text-[--color-text-primary]">${parseFloat(budget).toLocaleString()} USDC</span>
+                    <div className="text-right">
+                      <span className="text-sm font-bold text-[--color-text-primary]">${parseFloat(budget).toLocaleString()} USD</span>
+                      <div className="text-xs text-[--color-text-muted]">≈ {usdToEth(parseFloat(budget)).toFixed(6)} ETH</div>
+                    </div>
                   </div>
                   <div className="flex justify-between">
                     <span className="text-sm text-[--color-text-muted]">Milestones</span>

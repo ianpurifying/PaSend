@@ -141,7 +141,7 @@ export default function ClientPaymentsPage() {
                       {balanceEth.toFixed(4)} <span className="text-sm font-medium text-[--color-text-muted]">ETH</span>
                     </p>
                     <p className="text-sm text-[--color-text-secondary] mt-0.5">
-                      ${balanceUsd.toFixed(2)} USD
+                      ≈ ${balanceUsd.toFixed(2)}
                     </p>
                   </>
                 )}
