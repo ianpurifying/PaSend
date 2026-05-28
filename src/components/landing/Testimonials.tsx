@@ -1,95 +1,89 @@
 "use client";
 
-import { useEffect, useRef } from "react";
-import { gsap } from "gsap";
-import { ScrollTrigger } from "gsap/ScrollTrigger";
-import { cn } from "@/lib/utils";
-import Icon from "@/components/ui/Icon";
+import { useRef } from "react";
+import { motion, useInView } from "framer-motion";
 
 const testimonials = [
   {
-    quote: "PaSend has completely changed how I use AI. I no longer pay $100+ a month for tools I barely use. I just pay cents when I need them.",
-    author: "Mark S.",
-    role: "Freelance Writer, Cebu",
+    quote:
+      "I used to chase payments for weeks. Now funds release the moment I upload my before/after photos. PaSend changed everything.",
+    name: "Marco R.",
+    role: "Plumber · Manila",
+    address: "0x1a2b3c4d",
   },
   {
-    quote: "The autonomous agent is like magic. I describe my task, and it handles all the API calls and micropayments in the background.",
-    author: "Elena R.",
-    role: "SEO Specialist, Manila",
+    quote:
+      "The milestone escrow gives me confidence to start big projects. I know I'll get paid for every phase of work I deliver.",
+    name: "Aisha K.",
+    role: "Full-Stack Developer · Remote",
+    address: "0x5e6f7a8b",
   },
   {
-    quote: "Finally, a payment solution that makes sense for the gig economy. Morph L2 makes these micropayments actually feasible without gas fees eating the cost.",
-    author: "David L.",
-    role: "Fullstack Dev",
+    quote:
+      "I funded escrow and knew my money was safe until the work was verified. No more trust issues with new contractors.",
+    name: "James L.",
+    role: "Property Manager · Cebu",
+    address: "0x9c0d1e2f",
   },
 ];
 
+function getColorFromAddress(addr: string): string {
+  let hash = 0;
+  for (let i = 0; i < addr.length; i++) {
+    hash = addr.charCodeAt(i) + ((hash << 5) - hash);
+  }
+  const h = Math.abs(hash) % 360;
+  return `hsl(${h}, 60%, 50%)`;
+}
+
 export default function Testimonials() {
-  const containerRef = useRef<HTMLDivElement>(null);
-  const cardsRef = useRef<(HTMLDivElement | null)[]>([]);
-
-  useEffect(() => {
-    const ctx = gsap.context(() => {
-      cardsRef.current.forEach((card, index) => {
-        if (!card) return;
-
-        gsap.fromTo(
-          card,
-          { opacity: 0, x: 50 },
-          {
-            opacity: 1,
-            x: 0,
-            duration: 0.8,
-            delay: index * 0.15,
-            ease: "power3.out",
-            scrollTrigger: {
-              trigger: containerRef.current,
-              start: "top 70%",
-              toggleActions: "play none none reverse",
-            },
-          }
-        );
-      });
-    }, containerRef);
-
-    return () => ctx.revert();
-  }, []);
+  const sectionRef = useRef<HTMLDivElement>(null);
+  const isInView = useInView(sectionRef, { once: true, margin: "-80px" });
 
   return (
-    <section ref={containerRef} className="py-32 bg-[#0A0A0A] border-t border-white/10 relative overflow-hidden">
-      <div className="max-w-[1120px] mx-auto px-6 relative z-10">
-        <div className="text-center mb-20">
-          <h2 className="text-[32px] sm:text-[48px] font-bold tracking-tight text-white mb-6">
-            Loved by builders.
+    <section ref={sectionRef} className="py-20 sm:py-28 relative">
+      <div className="container-default">
+        <motion.div
+          initial={{ opacity: 0, y: 20 }}
+          animate={isInView ? { opacity: 1, y: 0 } : {}}
+          transition={{ duration: 0.6 }}
+          className="text-center mb-16"
+        >
+          <span className="text-overline text-[--color-accent] mb-3 block">
+            Testimonials
+          </span>
+          <h2 className="text-headline text-[--color-text-primary]">
+            Trusted by Workers and Clients
           </h2>
-        </div>
+        </motion.div>
 
-        <div className="grid grid-cols-1 md:grid-cols-3 gap-6">
-          {testimonials.map((testimonial, index) => (
-            <div
-              key={index}
-              ref={(el) => {
-                cardsRef.current[index] = el;
-              }}
-              className="p-8 rounded-3xl bg-white/5 border border-white/10 hover:bg-white/10 transition-colors duration-300 flex flex-col justify-between"
+        <div className="grid grid-cols-1 md:grid-cols-3 gap-4 max-w-4xl mx-auto">
+          {testimonials.map((t, i) => (
+            <motion.div
+              key={t.name}
+              initial={{ opacity: 0, y: 24 }}
+              animate={isInView ? { opacity: 1, y: 0 } : {}}
+              transition={{ duration: 0.5, delay: i * 0.1 }}
+              className="surface p-6 flex flex-col"
             >
-              <div className="mb-8">
-                <div className="flex gap-1 mb-6 text-[#34C759]">
-                  {[1, 2, 3, 4, 5].map((star) => (
-                    <svg key={star} xmlns="http://www.w3.org/2000/svg" width="16" height="16" viewBox="0 0 24 24" fill="currentColor" className="opacity-80">
-                      <polygon points="12 2 15.09 8.26 22 9.27 17 14.14 18.18 21.02 12 17.77 5.82 21.02 7 14.14 2 9.27 8.91 8.26 12 2" />
-                    </svg>
-                  ))}
+              <p className="text-sm text-[--color-text-secondary] leading-relaxed mb-6 flex-1">
+                &ldquo;{t.quote}&rdquo;
+              </p>
+              <div className="flex items-center gap-3 pt-4 border-t border-[--color-border]">
+                <div
+                  className="w-9 h-9 rounded-full flex items-center justify-center text-white text-xs font-bold flex-shrink-0"
+                  style={{ backgroundColor: getColorFromAddress(t.address) }}
+                >
+                  {t.name.slice(0, 2)}
                 </div>
-                <p className="text-[17px] text-white/80 leading-relaxed italic">
-                  &quot;{testimonial.quote}&quot;
-                </p>
+                <div>
+                  <p className="text-sm font-medium text-[--color-text-primary]">
+                    {t.name}
+                  </p>
+                  <p className="text-xs text-[--color-text-muted]">{t.role}</p>
+                </div>
               </div>
-              <div>
-                <p className="text-[15px] font-bold text-white">{testimonial.author}</p>
-                <p className="text-[14px] text-white/50">{testimonial.role}</p>
-              </div>
-            </div>
+            </motion.div>
           ))}
         </div>
       </div>

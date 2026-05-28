@@ -1,123 +1,182 @@
 "use client";
 
-import { useEffect, useRef } from "react";
-import { gsap } from "gsap";
-import { ScrollTrigger } from "gsap/ScrollTrigger";
-import { cn } from "@/lib/utils";
-import Icon from "@/components/ui/Icon";
+import { useRef } from "react";
+import { motion, useInView } from "framer-motion";
+import {
+  Wrench, Scissors, Car, Zap, Home, Truck,
+  Code, Palette, PenTool, Languages, Share2, Video,
+  MapPin, Camera, FileCode, Globe,
+} from "lucide-react";
+
+const physicalJobs = [
+  { icon: Wrench, label: "Plumbing" },
+  { icon: Scissors, label: "Lawn Care" },
+  { icon: Car, label: "Car Cleaning" },
+  { icon: Zap, label: "Electrical" },
+  { icon: Home, label: "Home Repair" },
+  { icon: Truck, label: "Delivery" },
+];
+
+const digitalJobs = [
+  { icon: Code, label: "Coding" },
+  { icon: Palette, label: "Design" },
+  { icon: PenTool, label: "Writing" },
+  { icon: Languages, label: "Translation" },
+  { icon: Share2, label: "Social Media" },
+  { icon: Video, label: "Video Editing" },
+];
 
 export default function BentoGrid() {
-  const containerRef = useRef<HTMLDivElement>(null);
-  const itemsRef = useRef<(HTMLDivElement | null)[]>([]);
-
-  useEffect(() => {
-    const ctx = gsap.context(() => {
-      itemsRef.current.forEach((item, index) => {
-        if (!item) return;
-
-        gsap.fromTo(
-          item,
-          { opacity: 0, scale: 0.95, y: 30 },
-          {
-            opacity: 1,
-            scale: 1,
-            y: 0,
-            duration: 0.8,
-            ease: "power3.out",
-            scrollTrigger: {
-              trigger: item,
-              start: "top 85%",
-              toggleActions: "play none none reverse",
-            },
-          }
-        );
-      });
-    }, containerRef);
-
-    return () => ctx.revert();
-  }, []);
+  const sectionRef = useRef<HTMLDivElement>(null);
+  const isInView = useInView(sectionRef, { once: true, margin: "-80px" });
 
   return (
-    <section ref={containerRef} className="py-32 bg-[#0A0A0A] border-t border-white/10">
-      <div className="max-w-[1120px] mx-auto px-6">
-        <div className="text-center mb-16">
-          <h2 className="text-[32px] sm:text-[48px] font-bold tracking-tight text-white mb-6">
-            Everything you need. <br />
-            <span className="text-white/40">Nothing you don&apos;t.</span>
+    <section ref={sectionRef} className="py-20 sm:py-28 relative">
+      <div className="container-default">
+        <motion.div
+          initial={{ opacity: 0, y: 20 }}
+          animate={isInView ? { opacity: 1, y: 0 } : {}}
+          transition={{ duration: 0.6 }}
+          className="text-center mb-16"
+        >
+          <span className="text-overline text-[--color-accent] mb-3 block">
+            Universal
+          </span>
+          <h2 className="text-headline text-[--color-text-primary] mb-4">
+            One Platform. Every Kind of Work.
           </h2>
-        </div>
+          <p className="text-lg text-[--color-text-secondary] max-w-xl mx-auto">
+            From plumbing to programming — PaSend handles the trust layer so you can focus on the work.
+          </p>
+        </motion.div>
 
-        <div className="grid grid-cols-1 md:grid-cols-3 gap-4 auto-rows-[300px]">
-          {/* Large Item */}
-          <div
-            ref={(el) => { itemsRef.current[0] = el; }}
-            className="md:col-span-2 md:row-span-2 rounded-3xl bg-white/5 border border-white/10 p-8 flex flex-col relative overflow-hidden group"
+        {/* Bento Grid */}
+        <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-4 gap-4 max-w-5xl mx-auto">
+          {/* Physical Services - spans 2 cols */}
+          <motion.div
+            initial={{ opacity: 0, y: 24 }}
+            animate={isInView ? { opacity: 1, y: 0 } : {}}
+            transition={{ duration: 0.5, delay: 0.1 }}
+            className="lg:col-span-2 surface p-6"
           >
-            <div className="absolute inset-0 bg-gradient-to-br from-[#34C759]/10 to-transparent opacity-0 group-hover:opacity-100 transition-opacity duration-500" />
-            <div className="relative z-10 flex-1">
-              <h3 className="text-[24px] font-bold text-white mb-2">Advanced Analytics</h3>
-              <p className="text-[15px] text-white/60 max-w-sm">
-                Track every micro-penny spent. Complete transparency on where your compute budget is going.
-              </p>
+            <div className="flex items-center gap-2 mb-5">
+              <div className="w-8 h-8 rounded-lg bg-[--color-success-muted] flex items-center justify-center">
+                <Wrench size={16} className="text-[--color-success]" />
+              </div>
+              <h3 className="text-base font-semibold text-[--color-text-primary]">
+                Physical Services
+              </h3>
             </div>
-            
-            {/* TODO: Place file here: /public/assets/images/feature-analytics.webp */}
-            <div className="relative z-10 h-1/2 w-full mt-auto bg-white/10 rounded-xl border border-white/10 backdrop-blur-md overflow-hidden flex items-end justify-center p-4">
-               {/* Mockup bar chart */}
-               <div className="flex items-end gap-2 h-full opacity-50">
-                  <div className="w-8 bg-white/30 h-1/3 rounded-t-sm" />
-                  <div className="w-8 bg-white/30 h-2/3 rounded-t-sm" />
-                  <div className="w-8 bg-[#34C759] h-full rounded-t-sm" />
-                  <div className="w-8 bg-white/30 h-1/2 rounded-t-sm" />
-               </div>
+            <div className="grid grid-cols-3 gap-3">
+              {physicalJobs.map((job) => {
+                const Icon = job.icon;
+                return (
+                  <div
+                    key={job.label}
+                    className="flex flex-col items-center gap-2 p-3 rounded-xl bg-[--color-elevated] hover:bg-[--color-overlay] transition-colors"
+                  >
+                    <Icon size={20} className="text-[--color-text-secondary]" />
+                    <span className="text-xs font-medium text-[--color-text-secondary]">
+                      {job.label}
+                    </span>
+                  </div>
+                );
+              })}
             </div>
-          </div>
+          </motion.div>
 
-          {/* Small Item 1 */}
-          <div
-            ref={(el) => { itemsRef.current[1] = el; }}
-            className="rounded-3xl bg-white/5 border border-white/10 p-8 flex flex-col justify-between group overflow-hidden relative"
+          {/* Digital Work - spans 2 cols */}
+          <motion.div
+            initial={{ opacity: 0, y: 24 }}
+            animate={isInView ? { opacity: 1, y: 0 } : {}}
+            transition={{ duration: 0.5, delay: 0.2 }}
+            className="lg:col-span-2 surface p-6"
           >
-            <div className="absolute inset-0 bg-gradient-to-tr from-blue-500/10 to-transparent opacity-0 group-hover:opacity-100 transition-opacity duration-500" />
-            <div className="relative z-10 w-12 h-12 rounded-full bg-blue-500/20 flex items-center justify-center text-blue-400 mb-4">
-              <Icon name="document" size={24} />
+            <div className="flex items-center gap-2 mb-5">
+              <div className="w-8 h-8 rounded-lg bg-[--color-accent-muted] flex items-center justify-center">
+                <Code size={16} className="text-[--color-accent]" />
+              </div>
+              <h3 className="text-base font-semibold text-[--color-text-primary]">
+                Digital Work
+              </h3>
             </div>
-            <div className="relative z-10">
-              <h3 className="text-[20px] font-bold text-white mb-2">Smart Contracts</h3>
-              <p className="text-[15px] text-white/60">Secure, trustless execution on Morph L2.</p>
+            <div className="grid grid-cols-3 gap-3">
+              {digitalJobs.map((job) => {
+                const Icon = job.icon;
+                return (
+                  <div
+                    key={job.label}
+                    className="flex flex-col items-center gap-2 p-3 rounded-xl bg-[--color-elevated] hover:bg-[--color-overlay] transition-colors"
+                  >
+                    <Icon size={20} className="text-[--color-text-secondary]" />
+                    <span className="text-xs font-medium text-[--color-text-secondary]">
+                      {job.label}
+                    </span>
+                  </div>
+                );
+              })}
             </div>
-          </div>
+          </motion.div>
 
-          {/* Small Item 2 */}
-          <div
-            ref={(el) => { itemsRef.current[2] = el; }}
-            className="rounded-3xl bg-white/5 border border-white/10 p-8 flex flex-col justify-between group overflow-hidden relative"
+          {/* Proof Types */}
+          <motion.div
+            initial={{ opacity: 0, y: 24 }}
+            animate={isInView ? { opacity: 1, y: 0 } : {}}
+            transition={{ duration: 0.5, delay: 0.3 }}
+            className="lg:col-span-2 surface p-6"
           >
-            <div className="absolute inset-0 bg-gradient-to-tr from-purple-500/10 to-transparent opacity-0 group-hover:opacity-100 transition-opacity duration-500" />
-            <div className="relative z-10 w-12 h-12 rounded-full bg-purple-500/20 flex items-center justify-center text-purple-400 mb-4">
-              <Icon name="robot" size={24} />
+            <h3 className="text-base font-semibold text-[--color-text-primary] mb-4">
+              Proof Types Supported
+            </h3>
+            <div className="space-y-3">
+              {[
+                { icon: MapPin, label: "GPS & Location verification" },
+                { icon: Camera, label: "Before/after photo evidence" },
+                { icon: FileCode, label: "Code diffs & deliverables" },
+                { icon: Globe, label: "Screenshots & live URLs" },
+              ].map((item) => {
+                const Icon = item.icon;
+                return (
+                  <div key={item.label} className="flex items-center gap-3">
+                    <Icon size={16} className="text-[--color-text-muted] flex-shrink-0" />
+                    <span className="text-sm text-[--color-text-secondary]">
+                      {item.label}
+                    </span>
+                  </div>
+                );
+              })}
             </div>
-            <div className="relative z-10">
-              <h3 className="text-[20px] font-bold text-white mb-2">Gemini Powered</h3>
-              <p className="text-[15px] text-white/60">State of the art reasoning to orchestrate tasks.</p>
-            </div>
-          </div>
+          </motion.div>
 
-           {/* Wide Item */}
-           <div
-            ref={(el) => { itemsRef.current[3] = el; }}
-            className="md:col-span-2 rounded-3xl bg-[#34C759]/10 border border-[#34C759]/20 p-8 flex items-center justify-between group overflow-hidden relative"
+          {/* Global Payments */}
+          <motion.div
+            initial={{ opacity: 0, y: 24 }}
+            animate={isInView ? { opacity: 1, y: 0 } : {}}
+            transition={{ duration: 0.5, delay: 0.4 }}
+            className="lg:col-span-2 surface p-6 gradient-border"
           >
-             <div className="relative z-10">
-              <h3 className="text-[24px] font-bold text-white mb-2">Global Access</h3>
-              <p className="text-[15px] text-white/60 max-w-md">
-                Empowering freelancers in the Philippines and beyond with access to premium tools without the premium price tag.
-              </p>
+            <h3 className="text-base font-semibold text-[--color-text-primary] mb-4">
+              Global Payments
+            </h3>
+            <div className="space-y-3">
+              <div className="flex items-center justify-between">
+                <span className="text-sm text-[--color-text-secondary]">Currency</span>
+                <span className="text-sm font-medium text-[--color-text-primary]">USDC Stablecoin</span>
+              </div>
+              <div className="flex items-center justify-between">
+                <span className="text-sm text-[--color-text-secondary]">FX Fees</span>
+                <span className="text-sm font-medium text-[--color-success]">$0.00</span>
+              </div>
+              <div className="flex items-center justify-between">
+                <span className="text-sm text-[--color-text-secondary]">Settlement</span>
+                <span className="text-sm font-medium text-[--color-text-primary]">Instant</span>
+              </div>
+              <div className="flex items-center justify-between">
+                <span className="text-sm text-[--color-text-secondary]">Network</span>
+                <span className="text-sm font-medium text-[--color-text-primary]">Morph L2</span>
+              </div>
             </div>
-            <div className="relative z-10 hidden md:flex w-24 h-24 rounded-full bg-[#34C759] items-center justify-center text-black/50 shadow-[0_0_30px_#34C759]">
-               <Icon name="checkCircle" size={40} />
-            </div>
-          </div>
+          </motion.div>
         </div>
       </div>
     </section>

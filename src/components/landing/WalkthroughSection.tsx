@@ -1,121 +1,118 @@
 "use client";
 
-import { useEffect, useRef } from "react";
-import { gsap } from "gsap";
-import { ScrollTrigger } from "gsap/ScrollTrigger";
-import { cn } from "@/lib/utils";
-import Icon from "@/components/ui/Icon";
+import { useRef } from "react";
+import { motion, useInView } from "framer-motion";
+import { Briefcase, Lock, Hammer, Brain, CheckCircle, Zap } from "lucide-react";
 
 const steps = [
   {
-    title: "Describe your intent",
-    description: "Simply tell your AI what you need done. No complex configuration, no subscription management. Just plain English.",
-    icon: "document",
+    icon: Briefcase,
+    title: "Post a Job",
+    description: "Describe the work, set milestones and budget. Physical or digital — PaSend handles both.",
+    color: "--color-accent",
   },
   {
-    title: "AI builds the plan",
-    description: "The agent analyzes your request, determines the necessary premium tools, and outlines the exact cost.",
-    icon: "robot",
+    icon: Lock,
+    title: "Escrow Funded",
+    description: "Payment is locked in smart contract escrow. Safe for both parties until work is verified.",
+    color: "--color-success",
   },
   {
-    title: "x402 Micropayments",
-    description: "Payments are streamed instantly via the Morph L2 network. You only pay for the exact compute or API usage consumed.",
-    icon: "creditCard",
+    icon: Hammer,
+    title: "Work Completed",
+    description: "Freelancer delivers with proof of completion — photos, code, files, or any evidence.",
+    color: "--color-warning",
+  },
+  {
+    icon: Brain,
+    title: "AI Validates",
+    description: "Automated proof checking with confidence scoring. Quality assurance at scale.",
+    color: "#8B5CF6",
+  },
+  {
+    icon: CheckCircle,
+    title: "Client Reviews",
+    description: "Three simple actions: Approve, Request Revision, or Dispute. Nothing more.",
+    color: "--color-accent",
+  },
+  {
+    icon: Zap,
+    title: "Instant Payment",
+    description: "Funds released immediately upon approval. No 30-day wait. No invoice chasing.",
+    color: "--color-success",
   },
 ];
 
 export default function WalkthroughSection() {
-  const containerRef = useRef<HTMLDivElement>(null);
-  const stepsRef = useRef<(HTMLDivElement | null)[]>([]);
-
-  useEffect(() => {
-    const ctx = gsap.context(() => {
-      stepsRef.current.forEach((step, i) => {
-        if (!step) return;
-
-        gsap.fromTo(
-          step,
-          { opacity: 0, x: -50 },
-          {
-            opacity: 1,
-            x: 0,
-            duration: 1,
-            scrollTrigger: {
-              trigger: step,
-              start: "top 80%",
-              end: "bottom 60%",
-              toggleActions: "play none none reverse",
-            },
-          }
-        );
-      });
-    }, containerRef);
-
-    return () => ctx.revert();
-  }, []);
+  const sectionRef = useRef<HTMLDivElement>(null);
+  const isInView = useInView(sectionRef, { once: true, margin: "-100px" });
 
   return (
     <section
-      ref={containerRef}
-      className="py-32 bg-[#0A0A0A] border-t border-white/10"
+      id="how-it-works"
+      ref={sectionRef}
+      className="py-20 sm:py-28 relative overflow-hidden"
     >
-      <div className="max-w-[1120px] mx-auto px-6 grid grid-cols-1 lg:grid-cols-2 gap-16 items-center">
-        {/* Left Side: Content */}
-        <div>
-          <h2 className="text-[32px] sm:text-[48px] font-bold tracking-tight text-white mb-12">
-            The future of work is autonomous.
+      <div className="container-default">
+        {/* Section Header */}
+        <motion.div
+          initial={{ opacity: 0, y: 20 }}
+          animate={isInView ? { opacity: 1, y: 0 } : {}}
+          transition={{ duration: 0.6 }}
+          className="text-center mb-16"
+        >
+          <span className="text-overline text-[--color-accent] mb-3 block">
+            How It Works
+          </span>
+          <h2 className="text-headline text-[--color-text-primary] mb-4">
+            From job to payment in six steps
           </h2>
+          <p className="text-lg text-[--color-text-secondary] max-w-xl mx-auto">
+            A transparent, trust-minimized flow that protects everyone involved.
+          </p>
+        </motion.div>
 
-          <div className="space-y-12">
-            {steps.map((step, index) => (
-              <div
-                key={index}
-                ref={(el) => {
-                  stepsRef.current[index] = el;
-                }}
-                className="flex gap-6 relative"
+        {/* Steps Grid */}
+        <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-4 max-w-5xl mx-auto">
+          {steps.map((step, i) => {
+            const Icon = step.icon;
+            const colorValue = step.color.startsWith("--")
+              ? `var(${step.color})`
+              : step.color;
+
+            return (
+              <motion.div
+                key={step.title}
+                initial={{ opacity: 0, y: 24 }}
+                animate={isInView ? { opacity: 1, y: 0 } : {}}
+                transition={{ duration: 0.5, delay: i * 0.1 }}
+                className="group surface-interactive p-6 flex flex-col"
               >
-                {/* Connecting Line */}
-                {index !== steps.length - 1 && (
-                  <div className="absolute top-12 left-6 w-[1px] h-full bg-white/10" />
-                )}
-                
-                <div className="relative z-10 shrink-0 w-12 h-12 rounded-full bg-white/5 border border-white/10 flex items-center justify-center text-white">
-                  <Icon name={step.icon as any} size={20} />
+                {/* Step number + icon */}
+                <div className="flex items-center gap-3 mb-4">
+                  <div
+                    className="w-10 h-10 rounded-xl flex items-center justify-center flex-shrink-0"
+                    style={{ backgroundColor: `color-mix(in srgb, ${colorValue} 15%, transparent)` }}
+                  >
+                    <Icon
+                      size={20}
+                      style={{ color: colorValue }}
+                    />
+                  </div>
+                  <span className="text-overline text-[--color-text-muted]">
+                    Step {i + 1}
+                  </span>
                 </div>
-                <div>
-                  <h3 className="text-[20px] font-semibold text-white mb-2">
-                    {step.title}
-                  </h3>
-                  <p className="text-[17px] text-white/60 leading-relaxed">
-                    {step.description}
-                  </p>
-                </div>
-              </div>
-            ))}
-          </div>
-        </div>
 
-        {/* Right Side: Visual Mockup */}
-        <div className="relative h-[600px] rounded-3xl bg-white/5 border border-white/10 overflow-hidden flex items-center justify-center group">
-          {/* Ambient Glow */}
-          <div className="absolute top-1/2 left-1/2 -translate-x-1/2 -translate-y-1/2 w-64 h-64 bg-[#34C759]/20 blur-[80px] rounded-full group-hover:scale-110 transition-transform duration-700" />
-          
-          {/* TODO: Place file here: /public/assets/images/dashboard-ui.webp */}
-          {/* Recommended: UI Mockup image, glassmorphism overlay style */}
-          
-          <div className="relative z-10 w-[80%] h-[80%] bg-white/5 border border-white/10 rounded-2xl backdrop-blur-xl shadow-2xl p-6 flex flex-col gap-4">
-            <div className="flex gap-2 mb-2">
-              <div className="w-3 h-3 rounded-full bg-red-500/50" />
-              <div className="w-3 h-3 rounded-full bg-yellow-500/50" />
-              <div className="w-3 h-3 rounded-full bg-green-500/50" />
-            </div>
-            <div className="w-full h-8 bg-white/5 rounded-lg" />
-            <div className="w-3/4 h-8 bg-white/5 rounded-lg" />
-            <div className="w-full flex-1 bg-white/5 rounded-lg mt-4 flex items-center justify-center">
-              <p className="text-white/30 text-sm font-medium uppercase tracking-widest">UI Mockup Placeholder</p>
-            </div>
-          </div>
+                <h3 className="text-base font-semibold text-[--color-text-primary] mb-2">
+                  {step.title}
+                </h3>
+                <p className="text-sm text-[--color-text-secondary] leading-relaxed">
+                  {step.description}
+                </p>
+              </motion.div>
+            );
+          })}
         </div>
       </div>
     </section>

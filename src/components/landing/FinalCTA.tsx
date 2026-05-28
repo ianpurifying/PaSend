@@ -1,59 +1,48 @@
 "use client";
 
-import { useEffect, useRef } from "react";
-import { gsap } from "gsap";
-import { ScrollTrigger } from "gsap/ScrollTrigger";
+import { useRef } from "react";
+import { motion, useInView } from "framer-motion";
 import Link from "next/link";
-import { cn } from "@/lib/utils";
+import Button from "@/components/ui/Button";
 
 export default function FinalCTA() {
-  const containerRef = useRef<HTMLDivElement>(null);
-  const contentRef = useRef<HTMLDivElement>(null);
-
-  useEffect(() => {
-    const ctx = gsap.context(() => {
-      gsap.fromTo(
-        contentRef.current,
-        { scale: 0.9, opacity: 0, y: 50 },
-        {
-          scale: 1,
-          opacity: 1,
-          y: 0,
-          duration: 1,
-          ease: "power4.out",
-          scrollTrigger: {
-            trigger: containerRef.current,
-            start: "top 75%",
-          },
-        }
-      );
-    }, containerRef);
-
-    return () => ctx.revert();
-  }, []);
+  const sectionRef = useRef<HTMLDivElement>(null);
+  const isInView = useInView(sectionRef, { once: true, margin: "-80px" });
 
   return (
-    <section ref={containerRef} className="py-32 bg-[#0A0A0A] relative overflow-hidden flex items-center justify-center">
-      <div className="absolute inset-0 z-0">
-        <div className="absolute inset-0 bg-[radial-gradient(ellipse_at_center,rgba(52,199,89,0.15)_0%,#0A0A0A_70%)]" />
-      </div>
+    <section ref={sectionRef} className="py-20 sm:py-28 relative overflow-hidden">
+      {/* Gradient background */}
+      <div className="absolute inset-0 bg-gradient-to-b from-transparent via-[#3B82F6]/5 to-transparent pointer-events-none" />
+      <div className="absolute top-1/2 left-1/2 -translate-x-1/2 -translate-y-1/2 w-[800px] h-[400px] bg-[#3B82F6]/8 blur-[180px] rounded-full pointer-events-none" />
 
-      <div
-        ref={contentRef}
-        className="relative z-10 max-w-4xl mx-auto px-6 text-center"
-      >
-        <h2 className="text-[48px] sm:text-[72px] font-bold tracking-tight text-white mb-8 leading-[1.05]">
-          Ready to reclaim <br /> your margin?
-        </h2>
-        <p className="text-[20px] text-white/60 mb-12 max-w-2xl mx-auto">
-          Join the next generation of freelancers building autonomous workflows on Morph L2.
-        </p>
+      <div className="container-default relative z-10">
+        <motion.div
+          initial={{ opacity: 0, y: 24 }}
+          animate={isInView ? { opacity: 1, y: 0 } : {}}
+          transition={{ duration: 0.6 }}
+          className="text-center max-w-2xl mx-auto"
+        >
+          <h2 className="text-headline text-[--color-text-primary] mb-4">
+            Ready to build trust?
+          </h2>
+          <p className="text-lg text-[--color-text-secondary] mb-10 leading-relaxed">
+            Whether you need work done or you&apos;re looking for work, PaSend
+            ensures verified payment for verified work.
+          </p>
 
-        <Link href="/dashboard">
-          <button className="h-[64px] px-12 text-[19px] font-medium bg-white text-black rounded-full hover:scale-105 transition-transform duration-300 shadow-[0_0_40px_rgba(255,255,255,0.3)]">
-            Start Building for Free
-          </button>
-        </Link>
+          <div className="flex flex-col sm:flex-row gap-3 justify-center">
+            <Link href="/jobs/create">
+              <Button size="lg" variant="primary" className="w-full sm:w-auto animate-float">
+                I Need Work Done
+              </Button>
+            </Link>
+            <Link href="/explore">
+              <Button size="lg" variant="secondary" className="w-full sm:w-auto">
+                I&apos;m Looking for Work
+              </Button>
+            </Link>
+          </div>
+        </motion.div>
       </div>
     </section>
   );

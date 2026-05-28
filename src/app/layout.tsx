@@ -1,5 +1,5 @@
 import type { Metadata } from "next";
-import { Inter } from "next/font/google";
+import { Inter, Outfit } from "next/font/google";
 import "./globals.css";
 
 const inter = Inter({
@@ -8,23 +8,33 @@ const inter = Inter({
   display: "swap",
 });
 
+const outfit = Outfit({
+  variable: "--font-outfit",
+  subsets: ["latin"],
+  display: "swap",
+});
+
 export const metadata: Metadata = {
-  title: "PaSend — AI Payment Gateway for Freelancers",
+  title: "PaSend — Trust Infrastructure for Real-World Work",
   description:
-    "The first AI-native payment gateway built on Morph L2. Pay-per-use micropayments via x402 protocol — 93% cheaper than subscriptions.",
+    "Programmable trust and payment infrastructure. Escrow protection, AI-assisted validation, and instant settlement for physical and digital work.",
   keywords: [
-    "AI payments",
-    "x402",
-    "Morph",
-    "freelancer",
+    "escrow",
+    "freelance",
+    "payments",
+    "trust",
+    "validation",
     "micropayments",
+    "x402",
     "USDC",
     "blockchain",
+    "work",
+    "marketplace",
   ],
   openGraph: {
-    title: "PaSend — AI Payment Gateway for Freelancers",
+    title: "PaSend — Trust Infrastructure for Real-World Work",
     description:
-      "Pay-per-use AI services via x402 micropayments on Morph L2. 93% cheaper than traditional subscriptions.",
+      "Verified Work → Verified Payment. Escrow protection, proof-based validation, and instant settlement.",
     type: "website",
   },
 };
@@ -35,8 +45,8 @@ export default function RootLayout({
   children: React.ReactNode;
 }>) {
   return (
-    <html lang="en" className={`${inter.variable}`}>
-      <body className="min-h-screen font-sans antialiased">
+    <html lang="en" suppressHydrationWarning className={`${inter.variable} ${outfit.variable}`}>
+      <body className="min-h-screen font-sans antialiased" suppressHydrationWarning>
         {children}
       </body>
     </html>

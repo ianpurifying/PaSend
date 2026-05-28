@@ -1,47 +1,65 @@
-import Image from "next/image";
+import Link from "next/link";
+
+const footerLinks = [
+  { label: "Explore Jobs", href: "/explore" },
+  { label: "AI Tools", href: "/freelancer/tools" },
+  { label: "How It Works", href: "/#how-it-works" },
+  { label: "Dashboard", href: "/dashboard" },
+];
 
 export default function PremiumFooter() {
   return (
-    <footer className="bg-[#0A0A0A] border-t border-white/10 pt-20 pb-10 relative overflow-hidden">
-      <div className="max-w-[1120px] mx-auto px-6">
-        <div className="flex flex-col md:flex-row justify-between items-start md:items-center gap-8 mb-16">
+    <footer className="border-t border-[--color-border] bg-[--color-surface]">
+      <div className="container-default py-10 sm:py-12">
+        <div className="flex flex-col md:flex-row items-start md:items-center justify-between gap-8">
+          {/* Brand */}
           <div>
-            <div className="flex items-center gap-3 mb-4">
-              <div className="w-8 h-8 relative bg-white/10 rounded-lg flex items-center justify-center">
-                {/* Fallback to text if logo image is missing */}
-                <Image src="/logo.png" alt="PaSend Logo" fill sizes="32px" className="object-contain p-1" />
+            <div className="flex items-center gap-2 mb-2">
+              <div className="w-7 h-7 rounded-lg bg-[--color-accent] flex items-center justify-center">
+                <span className="text-white font-bold text-xs">P</span>
               </div>
-              <span className="text-[20px] font-bold text-white tracking-tight">PaSend</span>
+              <span className="text-base font-semibold text-[--color-text-primary]">
+                PaSend
+              </span>
             </div>
-            <p className="text-[15px] text-white/50 max-w-xs">
-              The autonomous AI payment gateway built on Morph L2 and x402.
+            <p className="text-sm text-[--color-text-muted] max-w-[260px]">
+              Trust infrastructure for real-world work.
             </p>
           </div>
 
-          <div className="flex gap-12">
-            <div className="flex flex-col gap-3">
-              <h4 className="text-[13px] font-semibold text-white/80 uppercase tracking-wider mb-2">Product</h4>
-              <a href="#" className="text-[15px] text-white/50 hover:text-white transition-colors">Features</a>
-              <a href="#" className="text-[15px] text-white/50 hover:text-white transition-colors">Pricing</a>
-              <a href="#" className="text-[15px] text-white/50 hover:text-white transition-colors">Dashboard</a>
-            </div>
-            <div className="flex flex-col gap-3">
-              <h4 className="text-[13px] font-semibold text-white/80 uppercase tracking-wider mb-2">Developers</h4>
-              <a href="#" className="text-[15px] text-white/50 hover:text-white transition-colors">Documentation</a>
-              <a href="#" className="text-[15px] text-white/50 hover:text-white transition-colors">GitHub</a>
-              <a href="#" className="text-[15px] text-white/50 hover:text-white transition-colors">x402 Protocol</a>
-            </div>
+          {/* Links */}
+          <nav className="flex flex-wrap gap-x-6 gap-y-2">
+            {footerLinks.map((link) => (
+              <Link
+                key={link.href}
+                href={link.href}
+                className="text-sm text-[--color-text-secondary] hover:text-[--color-text-primary] transition-colors"
+              >
+                {link.label}
+              </Link>
+            ))}
+          </nav>
+
+          {/* Network badge */}
+          <div className="flex items-center gap-2 px-3 py-1.5 rounded-full bg-[--color-elevated] border border-[--color-border]">
+            <span className="relative flex h-1.5 w-1.5">
+              <span className="absolute inline-flex h-full w-full rounded-full bg-[--color-success] opacity-75 animate-ping" />
+              <span className="relative inline-flex rounded-full h-1.5 w-1.5 bg-[--color-success]" />
+            </span>
+            <span className="text-xs font-medium text-[--color-text-secondary]">
+              Built on Morph L2
+            </span>
           </div>
         </div>
 
-        <div className="pt-8 border-t border-white/10 flex flex-col md:flex-row justify-between items-center gap-4">
-          <p className="text-[13px] text-white/40">
-            © {new Date().getFullYear()} PaSend. All rights reserved. Built during #MorphBuildSprint.
+        {/* Bottom */}
+        <div className="mt-8 pt-6 border-t border-[--color-border] flex flex-col sm:flex-row items-center justify-between gap-3">
+          <p className="text-xs text-[--color-text-muted]">
+            © {new Date().getFullYear()} PaSend. All rights reserved.
           </p>
-          <div className="flex gap-6">
-            <a href="#" className="text-[13px] text-white/40 hover:text-white transition-colors">Privacy Policy</a>
-            <a href="#" className="text-[13px] text-white/40 hover:text-white transition-colors">Terms of Service</a>
-          </div>
+          <p className="text-xs text-[--color-text-muted]">
+            Powered by x402 Protocol · USDC on Morph
+          </p>
         </div>
       </div>
     </footer>

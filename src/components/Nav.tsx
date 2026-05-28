@@ -1,68 +1,143 @@
+"use client";
+
+import { useState } from "react";
 import Link from "next/link";
-import Badge from "./ui/Badge";
-import Button from "./ui/Button";
-import Image from "next/image";
+import { usePathname } from "next/navigation";
+import { motion, AnimatePresence } from "framer-motion";
+import { Menu, X } from "lucide-react";
 import { cn } from "@/lib/utils";
+import WalletButton from "@/components/ui/WalletButton";
 
 interface NavProps {
+  transparent?: boolean;
   showDashboardLink?: boolean;
-  theme?: "light" | "dark";
+  theme?: "dark" | "light";
 }
 
-export default function Nav({ showDashboardLink = false, theme = "light" }: NavProps) {
-  const isDark = theme === "dark";
-  
+const navLinks = [
+  { label: "Go to Dashboard", href: "/dashboard" },
+];
+
+export default function Nav({ transparent }: NavProps) {
+  const [mobileOpen, setMobileOpen] = useState(false);
+  const pathname = usePathname();
+
   return (
-    <header className={cn(
-      "sticky top-0 z-50 backdrop-blur-xl border-b",
-      isDark ? "bg-[#0A0A0A]/80 border-white/10" : "bg-white/80 border-[#E5E5E5]"
-    )}>
-      <div className="max-w-[1120px] mx-auto px-6 h-[52px] flex items-center justify-between">
-        <div className="flex items-center gap-3">
-          <Link href="/" className="flex items-center gap-2">
-            <Image src="/logo.png" alt="PaSend Logo" width={28} height={28} className="object-contain" style={{ width: "auto", height: "auto" }} />
-            <span className={cn(
-              "text-[17px] font-semibold tracking-tight",
-              isDark ? "text-white" : "text-[#1D1D1F]"
-            )}>
-              PaSend
-            </span>
-          </Link>
-          <Badge variant="success" className="hidden sm:inline-flex mt-0.5">
-            Morph Testnet
-          </Badge>
-        </div>
-
-        <div className="flex items-center gap-4">
-          <span className={cn(
-            "hidden md:inline-block text-xs",
-            isDark ? "text-white/50" : "text-[#8E8E93]"
-          )}>
-            Powered by x402
-          </span>
-          <div className={cn(
-            "hidden sm:flex items-center gap-2 px-2.5 py-1 rounded border",
-            isDark ? "bg-white/5 border-white/10" : "bg-[#F5F5F7] border-[#E5E5E5]"
-          )}>
-            <span className="h-1.5 w-1.5 rounded-full bg-[#34C759]" />
-            <span className={cn(
-              "text-[11px] font-medium",
-              isDark ? "text-white/70" : "text-[#6E6E73]"
-            )}>Connected</span>
-          </div>
-
-          {showDashboardLink && (
-            <Link href="/dashboard" className="ml-2">
-              <Button variant={isDark ? "secondary" : "primary"} className={cn(
-                "py-1.5 px-4 text-sm h-auto rounded-lg",
-                isDark && "bg-white text-black hover:bg-white/90 border-transparent"
-              )}>
-                Dashboard
-              </Button>
+    <>
+      <header
+        className={cn(
+          "fixed top-0 left-0 right-0 z-50 transition-all duration-300",
+          transparent
+            ? "bg-transparent"
+            : "glass border-b border-[--color-border]"
+        )}
+      >
+        <div className="container-default">
+          <div className="flex items-center justify-between h-[60px]">
+            {/* Logo */}
+            <Link href="/" className="flex items-center gap-2.5">
+              <div className="w-8 h-8 rounded-lg bg-[--color-accent] flex items-center justify-center">
+                <span className="text-white font-bold text-sm">P</span>
+              </div>
+              <span className="text-lg font-semibold text-[--color-text-primary] tracking-tight">
+                PaSend
+              </span>
             </Link>
-          )}
+
+            {/* Desktop Nav Links */}
+            <nav className="hidden md:flex items-center gap-1">
+              {navLinks.map((link) => (
+                <Link
+                  key={link.href}
+                  href={link.href}
+                  className={cn(
+                    "px-4 py-2 text-sm font-medium rounded-full transition-colors duration-200",
+                    pathname === link.href
+                      ? "text-[--color-text-primary] bg-white/5"
+                      : "text-[--color-text-secondary] hover:text-[--color-text-primary] hover:bg-white/5"
+                  )}
+                >
+                  {link.label}
+                </Link>
+              ))}
+            </nav>
+
+            {/* Right side */}
+            <div className="flex items-center gap-3">
+              <div className="hidden md:block">
+                <WalletButton />
+              </div>
+
+              {/* Mobile hamburger */}
+              <button
+                onClick={() => setMobileOpen(!mobileOpen)}
+                className="md:hidden flex items-center justify-center w-10 h-10 rounded-full text-[--color-text-secondary] hover:text-[--color-text-primary] hover:bg-white/5 transition-colors"
+                aria-label="Toggle menu"
+              >
+                {mobileOpen ? <X size={20} /> : <Menu size={20} />}
+              </button>
+            </div>
+          </div>
         </div>
-      </div>
-    </header>
+      </header>
+
+      {/* Mobile Menu */}
+      <AnimatePresence>
+        {mobileOpen && (
+          <motion.div
+            initial={{ opacity: 0, x: "100%" }}
+            animate={{ opacity: 1, x: 0 }}
+            exit={{ opacity: 0, x: "100%" }}
+            transition={{ type: "spring", damping: 25, stiffness: 200 }}
+            className="fixed inset-0 z-40 md:hidden"
+          >
+            {/* Backdrop */}
+            <div
+              className="absolute inset-0 bg-black/60 backdrop-blur-sm"
+              onClick={() => setMobileOpen(false)}
+            />
+
+            {/* Panel */}
+            <div className="absolute right-0 top-0 bottom-0 w-[280px] bg-[--color-surface] border-l border-[--color-border] flex flex-col">
+              <div className="h-[60px] flex items-center justify-end px-4">
+                <button
+                  onClick={() => setMobileOpen(false)}
+                  className="w-10 h-10 flex items-center justify-center rounded-full text-[--color-text-muted] hover:text-[--color-text-primary] hover:bg-white/5"
+                >
+                  <X size={20} />
+                </button>
+              </div>
+
+              <nav className="flex-1 px-4 py-4 space-y-1">
+                {navLinks.map((link) => (
+                  <Link
+                    key={link.href}
+                    href={link.href}
+                    onClick={() => setMobileOpen(false)}
+                    className="flex items-center px-4 py-3 text-base font-medium text-[--color-text-secondary] hover:text-[--color-text-primary] hover:bg-white/5 rounded-xl transition-colors"
+                  >
+                    {link.label}
+                  </Link>
+                ))}
+
+                <div className="pt-4 border-t border-[--color-border] mt-4">
+                  <Link
+                    href="/dashboard"
+                    onClick={() => setMobileOpen(false)}
+                    className="flex items-center px-4 py-3 text-base font-medium text-[--color-accent] hover:bg-[--color-accent-muted] rounded-xl transition-colors"
+                  >
+                    Dashboard
+                  </Link>
+                </div>
+              </nav>
+
+              <div className="px-4 py-4 border-t border-[--color-border]">
+                <WalletButton />
+              </div>
+            </div>
+          </motion.div>
+        )}
+      </AnimatePresence>
+    </>
   );
 }

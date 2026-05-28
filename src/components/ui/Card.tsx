@@ -1,38 +1,62 @@
-import { ReactNode, forwardRef } from "react";
+"use client";
 
-type CardVariant = "default" | "interactive" | "elevated";
+import { forwardRef, type HTMLAttributes, type ReactNode } from "react";
+import { cn } from "@/lib/utils";
 
-interface CardProps extends React.HTMLAttributes<HTMLDivElement> {
-  variant?: CardVariant;
-  children: ReactNode;
-  className?: string;
+export interface CardProps extends HTMLAttributes<HTMLDivElement> {
+  variant?: "default" | "elevated" | "glass" | "interactive";
 }
 
 const Card = forwardRef<HTMLDivElement, CardProps>(
-  ({ variant = "default", children, className = "", ...props }, ref) => {
-    
-    let baseStyles = "bg-white border border-[#E5E5E5] rounded-2xl p-6 transition-all duration-250 ease-[cubic-bezier(0.16,1,0.3,1)]";
-    
-    if (variant === "default") {
-      baseStyles += " shadow-[0_1px_3px_rgba(0,0,0,0.04),0_1px_2px_rgba(0,0,0,0.02)]";
-    } else if (variant === "interactive") {
-      baseStyles += " shadow-[0_1px_3px_rgba(0,0,0,0.04),0_1px_2px_rgba(0,0,0,0.02)] hover:shadow-[0_4px_12px_rgba(0,0,0,0.06),0_1px_3px_rgba(0,0,0,0.04)] hover:border-[#D1D1D6]";
-    } else if (variant === "elevated") {
-      baseStyles += " shadow-[0_8px_24px_rgba(0,0,0,0.08),0_2px_8px_rgba(0,0,0,0.04)]";
-    }
-
+  ({ className, variant = "default", ...props }, ref) => {
+    const variants = {
+      default: "surface",
+      elevated: "surface-elevated",
+      glass: "glass",
+      interactive: "surface-interactive",
+    };
     return (
-      <div 
+      <div
         ref={ref}
-        className={`${baseStyles} ${className}`}
+        className={cn(variants[variant], className)}
         {...props}
-      >
-        {children}
-      </div>
+      />
     );
   }
 );
-
 Card.displayName = "Card";
 
+const CardHeader = forwardRef<HTMLDivElement, HTMLAttributes<HTMLDivElement>>(
+  ({ className, ...props }, ref) => (
+    <div
+      ref={ref}
+      className={cn("px-5 py-4 border-b border-[--color-border]", className)}
+      {...props}
+    />
+  )
+);
+CardHeader.displayName = "CardHeader";
+
+const CardContent = forwardRef<HTMLDivElement, HTMLAttributes<HTMLDivElement>>(
+  ({ className, ...props }, ref) => (
+    <div ref={ref} className={cn("px-5 py-4", className)} {...props} />
+  )
+);
+CardContent.displayName = "CardContent";
+
+const CardFooter = forwardRef<HTMLDivElement, HTMLAttributes<HTMLDivElement>>(
+  ({ className, ...props }, ref) => (
+    <div
+      ref={ref}
+      className={cn(
+        "px-5 py-4 border-t border-[--color-border] flex items-center gap-3",
+        className
+      )}
+      {...props}
+    />
+  )
+);
+CardFooter.displayName = "CardFooter";
+
+export { Card, CardHeader, CardContent, CardFooter };
 export default Card;

@@ -1,98 +1,113 @@
 "use client";
 
-import { useEffect, useRef } from "react";
-import { gsap } from "gsap";
-import { ScrollTrigger } from "gsap/ScrollTrigger";
-import { cn } from "@/lib/utils";
-import Icon from "@/components/ui/Icon";
+import { useRef } from "react";
+import { motion, useInView } from "framer-motion";
+import { Shield, Brain, Clock, Scale, Zap, Sparkles } from "lucide-react";
 
 const features = [
   {
-    title: "Zero Subscriptions",
-    description: "Never pay a monthly fee again. Access premium AI models and tools exactly when you need them.",
-    icon: "error", // Using available icons, ideally we add more
+    icon: Shield,
+    title: "Milestone Escrow",
+    description:
+      "Split payments into milestones. Funds release only when work is verified. 30/40/30 or any split you need.",
+    color: "var(--color-success)",
   },
   {
-    title: "Instant Streaming",
-    description: "Payments are streamed in milliseconds via Morph L2, enabling seamless machine-to-machine transactions.",
-    icon: "checkCircle",
+    icon: Brain,
+    title: "AI Validation",
+    description:
+      "Automated proof checking with confidence scoring. Timestamps, images, and deliverable analysis.",
+    color: "var(--color-accent)",
   },
   {
-    title: "Full Autonomy",
-    description: "Your AI agent evaluates costs and chooses the most efficient tools to accomplish your task.",
-    icon: "robot",
+    icon: Clock,
+    title: "Auto-Release Protection",
+    description:
+      "If a client goes silent, funds auto-release after the deadline. No hostage payments ever.",
+    color: "var(--color-warning)",
+  },
+  {
+    icon: Scale,
+    title: "3-Level Dispute Resolution",
+    description:
+      "Automated review → Human moderator → Arbitration panel. Fair outcomes guaranteed.",
+    color: "#8B5CF6",
+  },
+  {
+    icon: Zap,
+    title: "Instant Settlement",
+    description:
+      "Funds move the moment work is approved. No 30-day wait. USDC stablecoin, no FX volatility.",
+    color: "var(--color-success)",
+  },
+  {
+    icon: Sparkles,
+    title: "AI Work Tools",
+    description:
+      "Optional AI utilities to help freelancers work faster. Grammar, SEO, translation — pay only for what you use.",
+    color: "#EC4899",
   },
 ];
 
 export default function FeaturesSection() {
-  const containerRef = useRef<HTMLDivElement>(null);
-  const cardsRef = useRef<(HTMLDivElement | null)[]>([]);
-
-  useEffect(() => {
-    const ctx = gsap.context(() => {
-      cardsRef.current.forEach((card, index) => {
-        if (!card) return;
-
-        gsap.fromTo(
-          card,
-          { opacity: 0, y: 50 },
-          {
-            opacity: 1,
-            y: 0,
-            duration: 0.8,
-            delay: index * 0.1,
-            scrollTrigger: {
-              trigger: containerRef.current,
-              start: "top 75%",
-              toggleActions: "play none none reverse",
-            },
-          }
-        );
-      });
-    }, containerRef);
-
-    return () => ctx.revert();
-  }, []);
+  const sectionRef = useRef<HTMLDivElement>(null);
+  const isInView = useInView(sectionRef, { once: true, margin: "-80px" });
 
   return (
-    <section ref={containerRef} className="py-32 bg-[#0A0A0A] relative overflow-hidden">
-      <div className="absolute top-0 right-0 w-[600px] h-[600px] bg-[#34C759]/5 blur-[120px] rounded-full pointer-events-none" />
-      
-      <div className="max-w-[1120px] mx-auto px-6 relative z-10">
-        <div className="text-center mb-20">
-          <h2 className="text-[32px] sm:text-[48px] font-bold tracking-tight text-white mb-6">
-            Engineered for <span className="text-transparent bg-clip-text bg-gradient-to-r from-[#34C759] to-[#28a745]">Efficiency.</span>
-          </h2>
-          <p className="text-[20px] text-white/60 max-w-2xl mx-auto">
-            A robust infrastructure designed to eliminate waste and maximize your productivity.
-          </p>
-        </div>
+    <section
+      id="features"
+      ref={sectionRef}
+      className="py-20 sm:py-28 relative"
+    >
+      {/* Subtle ambient glow */}
+      <div className="absolute top-1/2 left-1/2 -translate-x-1/2 -translate-y-1/2 w-[600px] h-[400px] bg-[#3B82F6]/5 blur-[150px] rounded-full pointer-events-none" />
 
-        <div className="grid grid-cols-1 md:grid-cols-3 gap-6">
-          {features.map((feature, index) => (
-            <div
-              key={index}
-              ref={(el) => {
-                cardsRef.current[index] = el;
-              }}
-              className="group relative p-8 rounded-3xl bg-white/5 border border-white/10 hover:bg-white/10 transition-colors duration-500 overflow-hidden"
-            >
-              {/* Hover Glow Effect */}
-              <div className="absolute inset-0 bg-gradient-to-b from-[#34C759]/10 to-transparent opacity-0 group-hover:opacity-100 transition-opacity duration-500 pointer-events-none" />
-              
-              <div className="relative z-10">
-                <div className="w-12 h-12 rounded-xl bg-white/10 flex items-center justify-center text-white mb-6 group-hover:scale-110 transition-transform duration-500">
-                  <Icon name={feature.icon as any} size={24} />
+      <div className="container-default relative z-10">
+        <motion.div
+          initial={{ opacity: 0, y: 20 }}
+          animate={isInView ? { opacity: 1, y: 0 } : {}}
+          transition={{ duration: 0.6 }}
+          className="text-center mb-16"
+        >
+          <span className="text-overline text-[--color-accent] mb-3 block">
+            Features
+          </span>
+          <h2 className="text-headline text-[--color-text-primary] mb-4">
+            Built for Trust
+          </h2>
+          <p className="text-lg text-[--color-text-secondary] max-w-xl mx-auto">
+            Every feature designed to make payments fair, fast, and fraud-resistant.
+          </p>
+        </motion.div>
+
+        <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-4">
+          {features.map((feature, i) => {
+            const Icon = feature.icon;
+            return (
+              <motion.div
+                key={feature.title}
+                initial={{ opacity: 0, y: 24 }}
+                animate={isInView ? { opacity: 1, y: 0 } : {}}
+                transition={{ duration: 0.5, delay: i * 0.08 }}
+                className="surface-interactive p-6 group"
+              >
+                <div
+                  className="w-11 h-11 rounded-xl flex items-center justify-center mb-4 transition-transform duration-300 group-hover:scale-110"
+                  style={{
+                    backgroundColor: `color-mix(in srgb, ${feature.color} 12%, transparent)`,
+                  }}
+                >
+                  <Icon size={22} style={{ color: feature.color }} />
                 </div>
-                <h3 className="text-[20px] font-semibold text-white mb-4">
+                <h3 className="text-base font-semibold text-[--color-text-primary] mb-2">
                   {feature.title}
                 </h3>
-                <p className="text-[15px] text-white/60 leading-relaxed">
+                <p className="text-sm text-[--color-text-secondary] leading-relaxed">
                   {feature.description}
                 </p>
-              </div>
-            </div>
-          ))}
+              </motion.div>
+            );
+          })}
         </div>
       </div>
     </section>

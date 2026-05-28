@@ -3,7 +3,7 @@
 import { useState, useRef, useCallback } from "react";
 import Card from "../ui/Card";
 import Button from "../ui/Button";
-import { Textarea } from "../ui/Input";
+import Textarea from "../ui/Textarea";
 import Icon from "../ui/Icon";
 import { motion } from "framer-motion";
 
