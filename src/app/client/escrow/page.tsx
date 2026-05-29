@@ -27,7 +27,7 @@ export default function ClientEscrowPage() {
   const { isConnected, connect, address } = useIdentity();
   const { escrows, loading, refreshEscrows } = useEscrow();
   const { usdToEth, loading: priceLoading } = useEthPrice();
-  const { fetchBalance } = useWalletBalance();
+  const { refresh: fetchBalance } = useWalletBalance();
 
   const [releasingEscrowId, setReleasingEscrowId] = useState<string | null>(null);
   const [releaseStatus, setReleaseStatus] = useState<ReleaseStatus>("idle");
@@ -372,7 +372,6 @@ export default function ClientEscrowPage() {
                               size="sm"
                               className="flex-1"
                               onClick={handleConfirmRelease}
-                              disabled={releaseStatus === "processing"}
                             >
                               Confirm Release
                             </Button>
