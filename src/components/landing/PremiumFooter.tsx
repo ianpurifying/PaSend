@@ -15,9 +15,7 @@ export default function PremiumFooter() {
           {/* Brand */}
           <div>
             <div className="flex items-center gap-2 mb-2">
-              <div className="w-7 h-7 rounded-lg bg-[--color-accent] flex items-center justify-center">
-                <span className="text-white font-bold text-xs">P</span>
-              </div>
+              <img src="/logo.png" alt="PaSend Logo" className="w-7 h-7 rounded-lg object-contain" />
               <span className="text-base font-semibold text-[--color-text-primary]">
                 PaSend
               </span>

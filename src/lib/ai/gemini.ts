@@ -1,6 +1,7 @@
 import { GoogleGenerativeAI } from "@google/generative-ai";
 import { UNIFIED_SYSTEM_PROMPT } from "./prompts";
 import { getCachedResponse, setCachedResponse } from "../cache";
+import { runGroqFallback } from "./groq";
 
 const apiKey = process.env.GEMINI_API_KEY;
 if (!apiKey) {
@@ -8,7 +9,7 @@ if (!apiKey) {
   // We don't throw here to allow build to succeed, but the first call will fail gracefully.
 }
 const genAI = apiKey ? new GoogleGenerativeAI(apiKey) : null;
-const GEMINI_MODEL = process.env.GEMINI_MODEL || "gemini-2.0-flash-lite";
+const GEMINI_MODEL = process.env.GEMINI_MODEL || "gemini-2.5-flash";
 
 /**
  * Unified orchestrator response — all AI outputs from a single Gemini call.
@@ -25,36 +26,6 @@ export interface OrchestratorResult {
   };
   imageQuery: string;
 }
-
-// ─── Demo bypass data ──────────────────────────────────────────────
-const DEMO_RESULT: OrchestratorResult = {
-  article:
-    "The province of Batangas in the Philippines has a rich and storied history of coffee farming, dating back to the Spanish colonial era. Known globally for its distinct 'Barako' coffee—a rare Liberica variety—the region's volcanic soil and favorable climate produce beans with a uniquely bold and pungent flavor profile. During the late 19th century, Batangas was actually the world's leading supplier of coffee, exporting heavily to Europe and the Americas before the devastating coffee rust disease wiped out many plantations.\n\nToday, local farmers are spearheading a revitalization of the Barako coffee industry. By implementing sustainable agricultural practices and focusing on shade-grown techniques, they are restoring the region's agricultural heritage while adapting to climate change. This resurgence not only boosts the local economy but also places Philippine specialty coffee back on the international map.",
-  grammar: {
-    corrections: [
-      {
-        original: "actually the world's leading supplier",
-        corrected: "the world's leading supplier",
-        reason: "Remove unnecessary filler word for better flow.",
-      },
-      {
-        original: "places Philippine specialty coffee back",
-        corrected: "puts Philippine specialty coffee back",
-        reason: "More natural phrasing.",
-      },
-    ],
-    score: 96,
-  },
-  seo: {
-    score: 92,
-    suggestions: [
-      "Add an H2 heading about the Liberica variety",
-      "Include a meta description mentioning 'Philippine specialty coffee'",
-      "Add internal links to related Filipino agriculture topics",
-    ],
-  },
-  imageQuery: "coffee farming Batangas Philippines",
-};
 
 // ─── Fallback data (when API is unavailable) ───────────────────────
 const FALLBACK_RESULT: OrchestratorResult = {
@@ -107,10 +78,9 @@ async function withRetries<T>(
  * Run unified AI orchestration — ONE Gemini call for everything.
  *
  * Flow:
- * 1. Demo bypass for known prompts (zero API cost)
- * 2. SHA-256 cache check (zero API cost on repeat)
- * 3. Single Gemini API call with exponential backoff retries
- * 4. Fallback on fatal error
+ * 1. SHA-256 cache check (zero API cost on repeat)
+ * 2. Single Gemini API call with exponential backoff retries
+ * 3. Fallback on fatal error
  */
 export async function runUnifiedOrchestrator(
   taskDescription: string
@@ -120,13 +90,7 @@ export async function runUnifiedOrchestrator(
     return FALLBACK_RESULT;
   }
 
-  // 1. Demo bypass — zero API cost
-  if (taskDescription.toLowerCase().includes("coffee farming in batangas")) {
-    console.log("[orchestrator] Demo bypass — no API call");
-    return DEMO_RESULT;
-  }
-
-  // 2. Cache check — zero API cost on repeat prompts
+  // 1. Cache check — zero API cost on repeat prompts
   const cached = getCachedResponse(taskDescription);
   if (cached) {
     try {
@@ -136,7 +100,7 @@ export async function runUnifiedOrchestrator(
     }
   }
 
-  // 3. Single Gemini API call with Retries
+  // 2. Single Gemini API call with Retries
   try {
     const model = genAI.getGenerativeModel({
       model: GEMINI_MODEL,
@@ -168,9 +132,19 @@ export async function runUnifiedOrchestrator(
     console.log("[orchestrator] Gemini call succeeded");
     return parsed;
   } catch (error: unknown) {
-    // 4. Fallback after retries are exhausted
     const err = error as Error;
-    console.error("[orchestrator] API completely failed after retries, using fallback:", err?.message || error);
-    return FALLBACK_RESULT;
+    console.warn("[orchestrator] Gemini API failed, attempting Groq fallback...", err?.message || error);
+    
+    // 3. Fallback to Groq API
+    try {
+      const groqResult = await runGroqFallback(taskDescription);
+      setCachedResponse(taskDescription, JSON.stringify(groqResult));
+      console.log("[orchestrator] Groq fallback succeeded");
+      return groqResult;
+    } catch (groqError: unknown) {
+      const gErr = groqError as Error;
+      console.error("[orchestrator] Groq fallback also failed, using hardcoded fallback:", gErr?.message || groqError);
+      return FALLBACK_RESULT;
+    }
   }
 }

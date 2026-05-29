@@ -4,7 +4,7 @@ import { buildGrammarResult } from "@/lib/services/grammar";
 import { buildSEOResult } from "@/lib/services/seo";
 import { findStockImage } from "@/lib/services/image";
 import { executeNativeTransfer } from "@/lib/x402/verify";
-import { getAgentWallet } from "@/lib/blockchain/wallet";
+import { getAgentSigner } from "@/lib/blockchain/wallet";
 import {
   SERVICE_PRICES,
   SERVICE_LABELS,
@@ -60,8 +60,13 @@ export async function POST(req: Request) {
     const seoResult = buildSEOResult(aiResult.article, aiResult.seo);
     const imageResult = await findStockImage(aiResult.imageQuery);
 
-    // ─── Phase 3: Parallel x402 Payments ──────────────
-    const wallet = getAgentWallet();
+    // ─── Phase 3: SEQUENTIAL x402 Payments ──────────────
+    // Use NonceManager to avoid nonce conflicts between transactions.
+    // Payments MUST be sequential — parallel sends with the same wallet
+    // cause REPLACEMENT_UNDERPRICED errors because multiple txns share a nonce.
+    const signer = getAgentSigner();
+    const walletAddress = await signer.getAddress();
+
     const servicePayloads = [
       { name: "grammar_check", result: grammarResult as unknown as Record<string, unknown> },
       { name: "seo_analysis", result: seoResult as unknown as Record<string, unknown> },
@@ -69,75 +74,94 @@ export async function POST(req: Request) {
     ];
 
     let totalCostBigInt = 0n;
+    const results: Array<{ service: string; data: Record<string, unknown>; txHash: string; cost: string }> = [];
 
-    // Execute all 3 payments in parallel
-    const paymentPromises = servicePayloads.map(async (svc) => {
+    // ── Pre-flight balance check ──
+    // Calculate total ETH needed for all service payments + gas buffer
+    const totalServiceCost = servicePayloads.reduce((sum, svc) => {
+      return sum + parseETH(SERVICE_PRICES[svc.name] || "0.000003");
+    }, 0n);
+    const GAS_BUFFER = parseETH("0.0005"); // ~0.0005 ETH buffer for gas across 3 txns
+    const totalNeeded = totalServiceCost + GAS_BUFFER;
+
+    const walletBalance = await signer.provider!.getBalance(walletAddress);
+    if (walletBalance < totalNeeded) {
+      const balStr = formatETH(walletBalance);
+      const neededStr = formatETH(totalNeeded);
+      const errMsg = `Agent wallet has insufficient funds: ${balStr} ETH available, ~${neededStr} ETH needed. Please fund the agent wallet at ${walletAddress} on Morph Hoodi Testnet.`;
+      console.error(`[agent] ${errMsg}`);
+      emitSSE(sessionId, { step: "error", message: errMsg });
+
+      await updateTaskStatus(taskId, {
+        status: "failed" as "completed",
+        draft: aiResult.article,
+        totalCost: "0",
+        completedAt: new Date(),
+        services: [],
+      });
+
+      return NextResponse.json({ error: errMsg }, { status: 402 });
+    }
+
+    // Execute payments one-by-one, waiting for each to confirm before the next
+    for (const svc of servicePayloads) {
       const price = SERVICE_PRICES[svc.name] || "0.000003";
       const label = SERVICE_LABELS[svc.name] || svc.name;
       const amount = parseETH(price);
 
       emitSSE(sessionId, { step: "paying", service: label, price });
 
-      const settlement = await executeNativeTransfer(wallet, RECIPIENT_ADDRESS, amount);
+      try {
+        const settlement = await executeNativeTransfer(signer, RECIPIENT_ADDRESS, amount);
 
-      if (!settlement.success) {
-        throw new Error(settlement.error || "Settlement failed");
-      }
+        if (!settlement.success) {
+          const errMsg = settlement.error || "Settlement failed";
+          console.error(`[agent] Service ${svc.name} failed:`, errMsg);
+          emitSSE(sessionId, { step: "error", message: `${label} failed: ${errMsg}` });
+          continue; // Skip this service but keep going
+        }
 
-      const txHash = settlement.txHash || "";
+        const txHash = settlement.txHash || "";
 
-      await logTransaction({
-        taskId,
-        service: svc.name as "grammar_check" | "seo_analysis" | "stock_image",
-        amount: price,
-        txHash,
-        fromAddress: wallet.address,
-        toAddress: RECIPIENT_ADDRESS,
-        timestamp: new Date(),
-        status: "confirmed",
-      });
+        // Log to Firestore (fire-and-forget-safe — don't block the loop)
+        logTransaction({
+          taskId,
+          service: svc.name as "grammar_check" | "seo_analysis" | "stock_image",
+          amount: price,
+          txHash,
+          fromAddress: walletAddress,
+          toAddress: RECIPIENT_ADDRESS,
+          timestamp: new Date(),
+          status: "confirmed",
+        }).catch((err) =>
+          console.warn("[agent] logTransaction failed (non-critical):", err)
+        );
 
-      recordPayment(RECIPIENT_ADDRESS, amount, svc.name).catch((err) =>
-        console.warn("[agent] Registry recordPayment failed (non-critical):", err)
-      );
+        // On-chain registry (non-critical, fire-and-forget)
+        recordPayment(RECIPIENT_ADDRESS, amount, svc.name).catch((err) =>
+          console.warn("[agent] Registry recordPayment failed (non-critical):", err)
+        );
 
-      emitSSE(sessionId, {
-        step: "paid",
-        service: label,
-        txHash,
-        cost: price,
-        result: { result: svc.result },
-      });
-
-      return {
-        service: svc.name,
-        data: { result: svc.result },
-        txHash,
-        cost: price,
-        amountBigInt: amount,
-      };
-    });
-
-    const paymentResults = await Promise.allSettled(paymentPromises);
-    const results: Array<{ service: string; data: Record<string, unknown>; txHash: string; cost: string }> = [];
-
-    for (let i = 0; i < paymentResults.length; i++) {
-      const res = paymentResults[i];
-      const svc = servicePayloads[i];
-      const label = SERVICE_LABELS[svc.name] || svc.name;
-
-      if (res.status === "fulfilled") {
-        results.push({
-          service: res.value.service,
-          data: res.value.data,
-          txHash: res.value.txHash,
-          cost: res.value.cost,
+        emitSSE(sessionId, {
+          step: "paid",
+          service: label,
+          txHash,
+          cost: price,
+          result: { result: svc.result },
         });
-        totalCostBigInt += res.value.amountBigInt;
-      } else {
-        const errMsg = res.reason instanceof Error ? res.reason.message : "Service payment failed";
+
+        results.push({
+          service: svc.name,
+          data: { result: svc.result },
+          txHash,
+          cost: price,
+        });
+        totalCostBigInt += amount;
+      } catch (error: unknown) {
+        const errMsg = error instanceof Error ? error.message : "Service payment failed";
         console.error(`[agent] Service ${svc.name} failed:`, errMsg);
         emitSSE(sessionId, { step: "error", message: `${label} failed: ${errMsg}` });
+        // Continue to next service
       }
     }
 

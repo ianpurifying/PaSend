@@ -46,7 +46,7 @@ export default function StatsCards({ refreshKey }: { refreshKey: number }) {
       value: stats.totalTasks.toString(),
       sublabel: "Completed",
       icon: "robot" as const,
-      color: "text-[#1D1D1F]",
+      color: "text-[--color-text-primary]",
     },
     {
       label: "Cost Savings",
@@ -68,17 +68,17 @@ export default function StatsCards({ refreshKey }: { refreshKey: number }) {
         >
           <Card variant="default" className="flex flex-col relative overflow-hidden">
             <div className="flex justify-between items-start mb-4">
-              <span className="text-sm font-medium text-[#6E6E73]">
+              <span className="text-sm font-medium text-[--color-text-muted]">
                 {card.label}
               </span>
               <Icon name={card.icon} className={card.color} size={20} />
             </div>
             
-            <div className="text-[32px] leading-none font-semibold tracking-tight text-[#1D1D1F] mb-1">
+            <div className="text-[32px] leading-none font-semibold tracking-tight text-[--color-text-primary] mb-1">
               {card.value}
             </div>
             
-            <div className="text-xs text-[#8E8E93]">
+            <div className="text-xs text-[--color-text-muted]">
               {card.sublabel}
             </div>
           </Card>

@@ -36,9 +36,7 @@ export default function Nav({ transparent }: NavProps) {
           <div className="flex items-center justify-between h-[60px]">
             {/* Logo */}
             <Link href="/" className="flex items-center gap-2.5">
-              <div className="w-8 h-8 rounded-lg bg-[--color-accent] flex items-center justify-center">
-                <span className="text-white font-bold text-sm">P</span>
-              </div>
+              <img src="/logo.png" alt="PaSend Logo" className="w-8 h-8 rounded-lg object-contain" />
               <span className="text-lg font-semibold text-[--color-text-primary] tracking-tight">
                 PaSend
               </span>

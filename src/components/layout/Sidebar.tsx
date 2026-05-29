@@ -78,9 +78,7 @@ export default function Sidebar() {
         {/* Logo area */}
         <div className="flex items-center h-[60px] px-4 border-b border-[--color-border]">
           <Link href="/" className="flex items-center gap-2 min-w-0">
-            <div className="w-8 h-8 rounded-lg bg-[--color-accent] flex items-center justify-center flex-shrink-0">
-              <span className="text-white font-bold text-sm">P</span>
-            </div>
+            <img src="/logo.png" alt="PaSend Logo" className="w-8 h-8 rounded-lg flex-shrink-0 object-contain" />
             {!collapsed && (
               <span className="text-base font-semibold text-[--color-text-primary] truncate">
                 PaSend

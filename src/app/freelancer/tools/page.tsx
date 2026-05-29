@@ -2,28 +2,15 @@
 
 import { useState, useCallback, useRef, useEffect } from "react";
 import { useAgentStream } from "@/hooks/useAgentStream";
-import { useIdentity } from "@/contexts/IdentityContext";
-import StatsCards from "@/components/dashboard/StatsCards";
 import TaskPanel from "@/components/dashboard/TaskPanel";
 import AgentActivity from "@/components/dashboard/AgentActivity";
-import TransactionFeed from "@/components/dashboard/TransactionFeed";
-import CostBreakdown from "@/components/dashboard/CostBreakdown";
-import { Card, CardContent, CardHeader } from "@/components/ui/Card";
-import { Sparkles, Zap, FileText, Search, Image } from "lucide-react";
+import { Sparkles } from "lucide-react";
 
 const COOLDOWN_MS = 10_000;
 
-const aiTools = [
-  { name: "Grammar Check", icon: FileText, price: "$0.01", description: "Fix grammar and improve clarity" },
-  { name: "SEO Analysis", icon: Search, price: "$0.02", description: "Optimize content for search engines" },
-  { name: "Stock Image", icon: Image, price: "$0.03", description: "Find relevant images for your content" },
-];
-
 export default function AIToolsPage() {
-  const { isConnected } = useIdentity();
   const [sessionId, setSessionId] = useState<string | null>(null);
   const [isRunning, setIsRunning] = useState(false);
-  const [refreshKey, setRefreshKey] = useState(0);
   const [cooldownRemaining, setCooldownRemaining] = useState(0);
   const lastTaskRef = useRef<string>("");
   const cooldownTimerRef = useRef<ReturnType<typeof setInterval> | null>(null);
@@ -32,7 +19,6 @@ export default function AIToolsPage() {
   useEffect(() => {
     if (status === "complete" && isRunning) {
       setIsRunning(false);
-      setRefreshKey((k) => k + 1);
 
       const endTime = Date.now() + COOLDOWN_MS;
       setCooldownRemaining(Math.ceil(COOLDOWN_MS / 1000));
@@ -81,60 +67,32 @@ export default function AIToolsPage() {
   );
 
   return (
-    <div className="space-y-6">
-      {/* Page Header */}
-      <div>
-        <div className="flex items-center gap-2 mb-1">
-          <Sparkles size={20} className="text-purple-400" />
-          <h1 className="text-title text-[--color-text-primary]">AI Work Tools</h1>
+    <div className="max-w-4xl mx-auto py-8 px-4 sm:px-6 space-y-10">
+      {/* Premium Header */}
+      <div className="text-center space-y-3">
+        <div className="inline-flex items-center justify-center p-3 bg-purple-500/10 rounded-2xl mb-2">
+          <Sparkles size={24} className="text-purple-500" />
         </div>
-        <p className="text-sm text-[--color-text-muted]">
-          Pay-per-use AI utilities via x402 micropayments. No subscriptions.
+        <h1 className="text-3xl sm:text-4xl font-bold tracking-tight text-[--color-text-primary]">
+          AI Workspace
+        </h1>
+        <p className="text-[15px] sm:text-base text-[--color-text-muted] max-w-xl mx-auto">
+          Describe what you need. The agent will handle the grammar, SEO, and imagery automatically via x402 micropayments.
         </p>
       </div>
 
-      {/* Available Tools */}
-      <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
-        {aiTools.map((tool) => {
-          const Icon = tool.icon;
-          return (
-            <Card key={tool.name}>
-              <CardContent className="py-4">
-                <div className="flex items-center gap-3">
-                  <div className="w-9 h-9 rounded-xl bg-purple-500/15 flex items-center justify-center flex-shrink-0">
-                    <Icon size={18} className="text-purple-400" />
-                  </div>
-                  <div>
-                    <p className="text-sm font-medium text-[--color-text-primary]">{tool.name}</p>
-                    <p className="text-xs text-[--color-text-muted]">{tool.description}</p>
-                  </div>
-                </div>
-                <div className="mt-2 flex items-center gap-1">
-                  <Zap size={10} className="text-[--color-warning]" />
-                  <span className="text-xs font-medium text-[--color-success]">{tool.price} USDC</span>
-                </div>
-              </CardContent>
-            </Card>
-          );
-        })}
-      </div>
-
-      {/* Agent Dashboard (migrated from old /dashboard) */}
-      <StatsCards refreshKey={refreshKey} />
-
-      <div className="grid grid-cols-1 lg:grid-cols-2 gap-6">
-        <div className="space-y-6">
-          <TaskPanel
-            onRun={handleRunTask}
-            isRunning={isRunning}
-            cooldownRemaining={cooldownRemaining}
-          />
+      {/* Main Workspace Layout */}
+      <div className="space-y-6">
+        <TaskPanel
+          onRun={handleRunTask}
+          isRunning={isRunning}
+          cooldownRemaining={cooldownRemaining}
+        />
+        
+        {/* Only show AgentActivity if there's an active session or events */}
+        {(status !== "idle" || events.length > 0) && (
           <AgentActivity events={events} status={status} />
-        </div>
-        <div className="space-y-6">
-          <TransactionFeed refreshKey={refreshKey} />
-          <CostBreakdown />
-        </div>
+        )}
       </div>
     </div>
   );

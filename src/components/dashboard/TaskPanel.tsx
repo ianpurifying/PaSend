@@ -1,9 +1,7 @@
 "use client";
 
 import { useState, useRef, useCallback } from "react";
-import Card from "../ui/Card";
 import Button from "../ui/Button";
-import Textarea from "../ui/Textarea";
 import Icon from "../ui/Icon";
 import { motion } from "framer-motion";
 
@@ -14,9 +12,9 @@ interface TaskPanelProps {
 }
 
 const DEMO_TASKS = [
-  "Write a 300-word blog post about coffee farming in Batangas, Philippines",
+  "Write a 300-word blog post about coffee farming in Batangas",
   "Create an article about remote work tips for Filipino freelancers",
-  "Draft a guide on starting a freelance career on Upwork from the Philippines",
+  "Draft a guide on starting a freelance career on Upwork",
 ];
 
 const DEBOUNCE_MS = 500;
@@ -54,57 +52,54 @@ export default function TaskPanel({
   };
 
   return (
-    <Card variant="default">
-      <div className="flex items-center gap-2 mb-6">
-        <Icon name="sparkle" className="text-[#0071E3]" size={20} />
-        <h2 className="text-lg font-semibold tracking-tight text-[#1D1D1F]">
-          Run Agent Task
-        </h2>
-      </div>
-
-      <form onSubmit={handleSubmit} className="space-y-4">
-        <Textarea
+    <div className={`bg-[--color-elevated] border border-[--color-border] rounded-3xl p-2 shadow-sm transition-all duration-300 ${isDisabled ? "opacity-50 pointer-events-none" : "focus-within:shadow-md focus-within:border-[--color-border-hover]"}`}>
+      <form onSubmit={handleSubmit} className="flex flex-col">
+        <textarea
           id="task-input"
           value={task}
           onChange={(e) => setTask(e.target.value)}
-          placeholder="Describe what you want your AI agent to create..."
+          placeholder="What would you like the agent to create today?"
           disabled={isDisabled}
-          className="h-[100px] text-sm"
+          className="w-full bg-transparent resize-none border-none outline-none p-2 sm:p-3 text-[15px] sm:text-base text-[--color-text-primary] placeholder:text-[--color-text-muted] min-h-[100px] focus:ring-0"
+          autoFocus
         />
 
-        <Button
-          type="submit"
-          variant="primary"
-          disabled={isDisabled || !task.trim()}
-          loading={isRunning}
-          className="w-full text-[15px]"
-        >
-          {!isRunning && <Icon name="send" size={16} />}
-          {isRunning
-            ? "Agent Running..."
-            : cooldownRemaining > 0
-            ? `Cooldown (${cooldownRemaining}s)`
-            : "Run Agent Task"}
-        </Button>
-      </form>
+        <div className="flex items-center justify-between p-2 mt-2">
+          {/* Quick Suggestions - hidden on very small screens, scrolls if needed */}
+          <div className="hidden sm:flex items-center gap-2 overflow-x-auto no-scrollbar pr-4 max-w-[70%]">
+            {DEMO_TASKS.map((demoTask, i) => (
+               <button
+                 key={i}
+                 type="button"
+                 onClick={() => handleQuickTask(demoTask)}
+                 disabled={isDisabled}
+                 className="shrink-0 text-[12px] font-medium px-3 py-1.5 rounded-full bg-[--color-bg] text-[--color-text-muted] hover:text-[--color-text-primary] border border-[--color-border] hover:border-[--color-border-hover] transition-all disabled:opacity-50 whitespace-nowrap"
+               >
+                 {demoTask.length > 30 ? `${demoTask.slice(0, 30)}...` : demoTask}
+               </button>
+            ))}
+          </div>
+          
+          <div className="sm:hidden text-xs text-[--color-text-muted] px-2 font-medium">
+            AI Assistant
+          </div>
 
-      <div className="mt-6 pt-5 border-t border-[#E5E5E5]">
-        <p className="text-xs font-medium text-[#8E8E93] mb-3">Quick demo tasks:</p>
-        <div className="flex flex-wrap gap-2">
-          {DEMO_TASKS.map((demoTask, i) => (
-            <motion.button
-              key={i}
-              whileHover={!isDisabled ? { scale: 1.02 } : {}}
-              whileTap={!isDisabled ? { scale: 0.98 } : {}}
-              onClick={() => handleQuickTask(demoTask)}
-              disabled={isDisabled}
-              className="text-[13px] px-3.5 py-2 rounded-xl bg-[#F5F5F7] text-[#6E6E73] hover:text-[#1D1D1F] hover:bg-[#E5E5E5] transition-colors disabled:opacity-50 disabled:cursor-not-allowed text-left leading-snug"
-            >
-              {demoTask.length > 55 ? `${demoTask.slice(0, 55)}...` : demoTask}
-            </motion.button>
-          ))}
+          <Button
+            type="submit"
+            variant="primary"
+            disabled={isDisabled || !task.trim()}
+            loading={isRunning}
+            className="rounded-2xl px-6 py-2.5 shadow-sm ml-auto"
+          >
+            {!isRunning && <Icon name="sparkle" size={16} className="mr-1.5" />}
+            {isRunning
+              ? "Running..."
+              : cooldownRemaining > 0
+              ? `Wait ${cooldownRemaining}s`
+              : "Generate"}
+          </Button>
         </div>
-      </div>
-    </Card>
+      </form>
+    </div>
   );
 }

@@ -3,9 +3,10 @@ import {
   SERVICE_PRICES,
   RECIPIENT_ADDRESS,
   MORPH_CONFIG,
-  parseUSDC,
+  parseETH,
 } from "./constants";
-import { verifyAndSettle, PaymentPayload } from "./verify";
+import { executeNativeTransfer, VerifyResult } from "./verify";
+import { getAgentSigner } from "@/lib/blockchain/wallet";
 
 /**
  * Payment info returned to the route handler after successful verification
@@ -14,7 +15,6 @@ export interface PaymentInfo {
   txHash: string;
   blockNumber: number;
   price: string;
-  from: string;
 }
 
 /**
@@ -53,16 +53,16 @@ export function withPaywall(
               scheme: "exact",
               network: "morph-hoodi",
               chainId: MORPH_CONFIG.chainId,
-              asset: MORPH_CONFIG.usdc,
+              asset: "ETH",
               payTo: RECIPIENT_ADDRESS,
               maxAmountRequired: price,
               resource: req.url,
-              description: `Pay ${price} USDC for ${serviceType}`,
+              description: `Pay ${price} ETH for ${serviceType}`,
               mimeType: "application/json",
               outputSchema: null,
               extra: {
-                name: "USDC",
-                decimals: 6,
+                name: "ETH",
+                decimals: 18,
                 version: "1",
               },
             },
@@ -77,8 +77,8 @@ export function withPaywall(
       );
     }
 
-    // Parse payment payload
-    let payment: PaymentPayload;
+    // Parse payment payload (expects { txHash: string })
+    let payment: { txHash: string };
     try {
       payment = JSON.parse(paymentHeader);
     } catch {
@@ -88,9 +88,24 @@ export function withPaywall(
       );
     }
 
-    // Verify and settle payment
-    const expectedAmount = parseUSDC(price);
-    const result = await verifyAndSettle(payment, RECIPIENT_ADDRESS, expectedAmount);
+    // If a txHash was provided, the client already paid — pass through
+    if (payment.txHash) {
+      const paymentInfo: PaymentInfo = {
+        txHash: payment.txHash,
+        blockNumber: 0,
+        price,
+      };
+      return handler(req, paymentInfo);
+    }
+
+    // Otherwise, execute payment from the agent wallet
+    const signer = getAgentSigner();
+    const amount = parseETH(price);
+    const result: VerifyResult = await executeNativeTransfer(
+      signer,
+      RECIPIENT_ADDRESS,
+      amount
+    );
 
     if (!result.success) {
       return NextResponse.json(
@@ -99,12 +114,10 @@ export function withPaywall(
       );
     }
 
-    // Payment verified — call the actual handler
     const paymentInfo: PaymentInfo = {
       txHash: result.txHash!,
       blockNumber: result.blockNumber!,
       price,
-      from: payment.from,
     };
 
     return handler(req, paymentInfo);
