@@ -39,6 +39,8 @@ export const metadata: Metadata = {
   },
 };
 
+import FloatingHelpManual from "@/components/ui/FloatingHelpManual";
+
 export default function RootLayout({
   children,
 }: Readonly<{
@@ -48,6 +50,7 @@ export default function RootLayout({
     <html lang="en" suppressHydrationWarning className={`${inter.variable} ${outfit.variable}`}>
       <body className="min-h-screen font-sans antialiased" suppressHydrationWarning>
         {children}
+        <FloatingHelpManual />
       </body>
     </html>
   );

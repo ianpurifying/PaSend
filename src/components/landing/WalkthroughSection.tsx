@@ -8,37 +8,34 @@ const steps = [
   {
     icon: Briefcase,
     title: "Post a Job",
-    description: "Describe the work, set milestones and budget. Physical or digital — PaSend handles both.",
+    description: "Describe the work, set milestones and budget.",
     color: "--color-accent",
   },
   {
     icon: Lock,
     title: "Escrow Funded",
-    description: "Payment is locked in smart contract escrow. Safe for both parties until work is verified.",
+    description:
+      "Payment is locked in smart contract escrow. Safe for both parties until work is verified.",
     color: "--color-success",
   },
   {
     icon: Hammer,
     title: "Work Completed",
-    description: "Freelancer delivers with proof of completion — photos, code, files, or any evidence.",
+    description: "Freelancer delivers with proof of completion.",
     color: "--color-warning",
-  },
-  {
-    icon: Brain,
-    title: "AI Validates",
-    description: "Automated proof checking with confidence scoring. Quality assurance at scale.",
-    color: "#8B5CF6",
   },
   {
     icon: CheckCircle,
     title: "Client Reviews",
-    description: "Three simple actions: Approve, Request Revision, or Dispute. Nothing more.",
+    description:
+      "Three simple actions: Approve & Request Revision. Nothing more.",
     color: "--color-accent",
   },
   {
     icon: Zap,
     title: "Instant Payment",
-    description: "Funds released immediately upon approval. No 30-day wait. No invoice chasing.",
+    description:
+      "Funds released immediately upon approval. No 30-day wait. No invoice chasing.",
     color: "--color-success",
   },
 ];
@@ -92,12 +89,11 @@ export default function WalkthroughSection() {
                 <div className="flex items-center gap-3 mb-4">
                   <div
                     className="w-10 h-10 rounded-xl flex items-center justify-center flex-shrink-0"
-                    style={{ backgroundColor: `color-mix(in srgb, ${colorValue} 15%, transparent)` }}
+                    style={{
+                      backgroundColor: `color-mix(in srgb, ${colorValue} 15%, transparent)`,
+                    }}
                   >
-                    <Icon
-                      size={20}
-                      style={{ color: colorValue }}
-                    />
+                    <Icon size={20} style={{ color: colorValue }} />
                   </div>
                   <span className="text-overline text-[--color-text-muted]">
                     Step {i + 1}
